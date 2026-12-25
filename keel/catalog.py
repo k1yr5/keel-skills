@@ -10,7 +10,12 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Iterable
 
-from .frontmatter import FrontmatterError, estimate_tokens, parse_frontmatter
+from .frontmatter import (
+    FrontmatterError,
+    canonical_skill_text,
+    estimate_tokens,
+    parse_frontmatter,
+)
 
 REQUIRED_FRONTMATTER: tuple[str, ...] = (
     "name",
@@ -27,12 +32,16 @@ REQUIRED_SECTIONS: tuple[str, ...] = (
     "Example",
 )
 
-NAME_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
-TAG_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+# Names are both identity and a filesystem path segment. Keep them to a strict
+# lowercase slug: no dots, separators, whitespace, or leading/trailing hyphens.
+# ``\Z`` (not ``$``) so a trailing newline can never slip through validation.
+NAME_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*\Z")
+TAG_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*\Z")
 VERSION_RE = re.compile(
     r"^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)"
-    r"(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$"
+    r"(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?\Z"
 )
+NAME_RULE_TEXT = "lowercase letters, digits, and single hyphens (no leading, trailing, or double hyphens)"
 
 NAME_MIN_LENGTH = 2
 NAME_MAX_LENGTH = 64
@@ -129,7 +138,10 @@ def scan_headings(body: str, level: int = 2) -> tuple[list[Heading], list[str]]:
     for skill sections.
     """
 
-    lines = body.splitlines()
+    normalized = body.replace("\r\n", "\n").replace("\r", "\n")
+    lines = normalized.split("\n")
+    if lines and lines[-1] == "":
+        lines.pop()
     headings: list[Heading] = []
     fence: tuple[str, int] | None = None
     for idx, line in enumerate(lines):
@@ -145,9 +157,16 @@ def scan_headings(body: str, level: int = 2) -> tuple[list[Heading], list[str]]:
             continue
         if fence is not None:
             continue
-        match = re.match(r"^(#{1,6})\s+(.+?)\s*#*\s*$", line)
+        match = re.match(r"^(#{1,6})[ \t]+(.*)\Z", line)
         if match and len(match.group(1)) == level:
-            headings.append(Heading(title=match.group(2).strip(), line_no=idx + 1))
+            title = match.group(2).rstrip(" \t")
+            # CommonMark: optional closing hashes must be preceded by a space,
+            # so "## C#" keeps its final hash while "## Title ##" becomes "Title".
+            closing = re.search(r"[ \t]+#+\Z", title)
+            if closing:
+                title = title[: closing.start()].rstrip(" \t")
+            if title:
+                headings.append(Heading(title=title, line_no=idx + 1))
     return headings, lines
 
 
@@ -181,12 +200,13 @@ def parse_skill_text(
 ) -> Skill:
     """Parse text into a :class:`Skill`; raises :class:`FrontmatterError`."""
 
+    raw = canonical_skill_text(raw)
     data, body = parse_frontmatter(raw)
     return Skill(
         directory=directory,
         rel_path=rel_path,
         path=path,
-        raw=raw.replace("\r\n", "\n").replace("\r", "\n"),
+        raw=raw,
         frontmatter=data,
         body=body,
         tokens=estimate_tokens(raw),
@@ -240,10 +260,15 @@ def load_catalog(root: Path) -> list[Skill]:
             raise KeelError(f"skill directory {entry.name!r} has no {SKILL_FILENAME}")
         try:
             skill = load_skill_file(skill_file, root)
-        except (FrontmatterError, OSError, UnicodeDecodeError) as exc:
+        except (FrontmatterError, OSError, UnicodeDecodeError, RecursionError) as exc:
             raise KeelError(f"{entry.name}/{SKILL_FILENAME}: {exc}") from exc
         if not skill.name:
             raise KeelError(f"{entry.name}/{SKILL_FILENAME}: missing string 'name'")
+        if not NAME_RE.match(skill.name):
+            raise KeelError(
+                f"{entry.name}/{SKILL_FILENAME}: invalid skill name {skill.name!r}; "
+                f"names must be {NAME_RULE_TEXT}"
+            )
         if skill.name in seen_names:
             raise KeelError(
                 f"duplicate skill name {skill.name!r} in {seen_names[skill.name]!r} "
@@ -251,6 +276,14 @@ def load_catalog(root: Path) -> list[Skill]:
             )
         seen_names[skill.name] = entry.name
         skills.append(skill)
+    # Duplicate names are reported before a directory mismatch: a duplicate
+    # necessarily involves a mismatch unless both directories share a name.
+    for skill in skills:
+        if skill.name != skill.directory:
+            raise KeelError(
+                f"{skill.directory}/{SKILL_FILENAME}: frontmatter name {skill.name!r} "
+                f"does not match directory {skill.directory!r}"
+            )
     if not skills:
         raise KeelError(f"no skills found under {skills_dir}")
     return skills
@@ -321,8 +354,8 @@ def read_index(root: Path) -> tuple[dict[str, Any] | None, str | None]:
     if not path.is_file():
         return None, f"{INDEX_FILENAME} is missing"
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        data = json.loads(path.read_text(encoding="utf-8-sig"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError, RecursionError) as exc:
         return None, f"{INDEX_FILENAME} is not valid JSON: {exc}"
     if not isinstance(data, dict):
         return None, f"{INDEX_FILENAME} must contain a JSON object"
@@ -336,17 +369,14 @@ def _looks_like_pack(path: Path) -> bool:
     if not index_path.is_file():
         return False
     try:
-        data = json.loads(index_path.read_text(encoding="utf-8"))
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+        data = json.loads(index_path.read_text(encoding="utf-8-sig"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError, RecursionError):
         return False
     return isinstance(data, dict) and data.get("generator") == "keel"
 
 
 def _candidate_roots() -> list[Path]:
     candidates: list[Path] = []
-    env_root = os.environ.get("KEEL_ROOT")
-    if env_root:
-        candidates.append(Path(env_root).expanduser())
 
     here = Path.cwd().resolve()
     candidates.extend([here, *here.parents])
@@ -386,13 +416,35 @@ def _candidate_roots() -> list[Path]:
 
 
 def find_pack_root(start: Path | str | None = None) -> Path:
-    """Locate the Keel skill pack from cwd, env, package location, or install data."""
+    """Locate the Keel skill pack from an explicit path, KEEL_ROOT, cwd, or install data.
+
+    An explicit ``start`` wins. Otherwise, a set ``KEEL_ROOT`` is authoritative:
+    if it does not point at a keel pack, Keel fails loudly instead of silently
+    linting or installing from a different checkout.
+    """
 
     if start is not None:
         root = Path(start).expanduser().resolve()
         if not (root / SKILLS_DIRNAME).is_dir():
             raise KeelError(f"no skills/ directory found under {root}")
         return root
+    env_root = os.environ.get("KEEL_ROOT")
+    if env_root:
+        env_path = Path(env_root).expanduser()
+        if not env_path.exists():
+            raise KeelError(
+                f"KEEL_ROOT is set to {env_path.as_posix()!r}, but that directory does not exist"
+            )
+        if not env_path.is_dir():
+            raise KeelError(
+                f"KEEL_ROOT is set to {env_path.as_posix()!r}, which is not a directory"
+            )
+        if not _looks_like_pack(env_path):
+            raise KeelError(
+                f"KEEL_ROOT {env_path.as_posix()!r} is not a keel-skills pack "
+                "(expected skills/ and skills.json with generator 'keel')"
+            )
+        return env_path.resolve()
     for candidate in _candidate_roots():
         if _looks_like_pack(candidate):
             return candidate
@@ -411,6 +463,7 @@ __all__ = [
     "NAME_MAX_LENGTH",
     "NAME_MIN_LENGTH",
     "NAME_RE",
+    "NAME_RULE_TEXT",
     "REQUIRED_FRONTMATTER",
     "REQUIRED_SECTIONS",
     "SKILL_FILENAME",

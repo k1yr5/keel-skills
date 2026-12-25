@@ -368,19 +368,44 @@ def cmd_index(args: argparse.Namespace) -> int:
     return 0
 
 
+def _configure_output_streams() -> None:
+    """Make redirected stdout/stderr encoding-safe on every locale.
+
+    Windows pipes default to the active ANSI code page (for example cp1254),
+    which cannot encode emoji or a BOM. Replacing unencodable characters keeps
+    listings, lint reports, and install receipts from crashing mid-output.
+    """
+
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is None:
+            continue
+        try:
+            reconfigure(errors="replace")
+        except (AttributeError, ValueError, OSError):
+            pass
+
+
 def main(argv: Sequence[str] | None = None) -> int:
+    _configure_output_streams()
     parser = build_parser()
     args = parser.parse_args(argv)
     try:
         return int(args.func(args))
+    except BrokenPipeError:
+        return 0
     except KeelError as exc:
         print(f"keel: error: {exc}", file=sys.stderr)
+        return 1
+    except UnicodeEncodeError as exc:
+        try:
+            print(f"keel: error: could not encode output: {exc}", file=sys.stderr)
+        except Exception:
+            pass
         return 1
     except OSError as exc:
         print(f"keel: error: {exc}", file=sys.stderr)
         return 1
-    except BrokenPipeError:
-        return 0
 
 
 if __name__ == "__main__":  # pragma: no cover

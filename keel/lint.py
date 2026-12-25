@@ -20,6 +20,7 @@ from .catalog import (
     NAME_MAX_LENGTH,
     NAME_MIN_LENGTH,
     NAME_RE,
+    NAME_RULE_TEXT,
     REQUIRED_FRONTMATTER,
     REQUIRED_SECTIONS,
     SKILL_FILENAME,
@@ -35,7 +36,12 @@ from .catalog import (
     extract_sections,
     read_index,
 )
-from .frontmatter import FrontmatterError, estimate_tokens, parse_frontmatter
+from .frontmatter import (
+    FrontmatterError,
+    canonical_skill_text,
+    estimate_tokens,
+    parse_frontmatter,
+)
 
 _NUMBERED_RE = re.compile(r"^(\d+)\.\s+\S")
 _CHECKBOX_RE = re.compile(r"^- \[ \] \S")
@@ -211,9 +217,10 @@ def lint_pack(root: Path | str, check_index: bool = True) -> LintReport:
             summaries.append(LintSkillSummary(subject, subject, "-", 0, 1, 0))
             continue
 
-        tokens = estimate_tokens(raw)
+        canonical_raw = canonical_skill_text(raw)
+        tokens = estimate_tokens(canonical_raw)
         try:
-            data, body = parse_frontmatter(raw)
+            data, body = parse_frontmatter(canonical_raw)
         except FrontmatterError as exc:
             error("frontmatter", subject, str(exc))
             summaries.append(LintSkillSummary(subject, subject, "-", tokens, 1, 0))
@@ -247,7 +254,7 @@ def lint_pack(root: Path | str, check_index: bool = True) -> LintReport:
                 if not NAME_RE.match(name):
                     skill_error(
                         "name-format",
-                        f"name {name!r} must be lowercase letters, digits, and single hyphens",
+                        f"name {name!r} must be {NAME_RULE_TEXT}",
                     )
                 if not (NAME_MIN_LENGTH <= len(name) <= NAME_MAX_LENGTH):
                     skill_error(
@@ -273,9 +280,11 @@ def lint_pack(root: Path | str, check_index: bool = True) -> LintReport:
             if not isinstance(description, str):
                 skill_error("description-type", "'description' must be a string")
             else:
-                if "\n" in description:
+                if "\n" in description or "\r" in description:
                     skill_error("description-format", "'description' must be a single line")
-                desc_len = len(description.strip())
+                # Measure the raw value exactly as the index and agents see it;
+                # do not trim padding that would still be serialized elsewhere.
+                desc_len = len(description)
                 if not (DESCRIPTION_MIN_LENGTH <= desc_len <= DESCRIPTION_MAX_LENGTH):
                     skill_error(
                         "description-length",
@@ -289,9 +298,9 @@ def lint_pack(root: Path | str, check_index: bool = True) -> LintReport:
             if not isinstance(when, str):
                 skill_error("when-to-use-type", "'when_to_use' must be a string")
             else:
-                if "\n" in when:
+                if "\n" in when or "\r" in when:
                     skill_error("when-to-use-format", "'when_to_use' must be a single line")
-                when_len = len(when.strip())
+                when_len = len(when)
                 if when_len < WHEN_TO_USE_MIN_LENGTH:
                     skill_error(
                         "when-to-use-length",
@@ -349,7 +358,7 @@ def lint_pack(root: Path | str, check_index: bool = True) -> LintReport:
             directory=subject,
             rel_path=f"{SKILLS_DIRNAME}/{subject}/{SKILL_FILENAME}",
             path=skill_file,
-            raw=raw.replace("\r\n", "\n").replace("\r", "\n"),
+            raw=canonical_raw,
             frontmatter=data,
             body=body,
             tokens=tokens,

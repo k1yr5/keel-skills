@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from .catalog import load_catalog
-from .frontmatter import estimate_tokens
+from .frontmatter import canonical_skill_text, estimate_tokens
 from .table import format_table
 from .targets import TARGET_NAMES, get_target, normalize_text, render_skill
 
@@ -77,7 +77,7 @@ def compute_stats(root: Path | str) -> PackStats:
     target_totals = {name: 0 for name in TARGET_NAMES}
 
     for skill in ordered:
-        canonical_text = normalize_text(skill.raw)
+        canonical_text = canonical_skill_text(skill.raw)
         canonical_tokens = estimate_tokens(canonical_text)
         body_text = normalize_text(skill.body.strip("\n"))
         body_tokens = estimate_tokens(body_text) if skill.body.strip() else 0

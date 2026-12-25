@@ -14,7 +14,25 @@ from .catalog import (
     write_index,
 )
 
-_RESERVED_NAMES = {"all", "new", "list", "show", "install", "lint", "stats", "export", "index"}
+_RESERVED_NAMES = {
+    "all",
+    "new",
+    "list",
+    "show",
+    "install",
+    "lint",
+    "stats",
+    "export",
+    "index",
+    # Windows device names cannot be used as directory names. Reject them on
+    # every platform so a pack remains portable.
+    "con",
+    "prn",
+    "aux",
+    "nul",
+    *(f"com{i}" for i in range(1, 10)),
+    *(f"lpt{i}" for i in range(1, 10)),
+}
 
 
 def scaffold_text(name: str) -> str:
@@ -95,8 +113,8 @@ def scaffold_skill(root: Path | str, name: str) -> tuple[Path, int]:
         )
     if not (NAME_MIN_LENGTH <= len(candidate) <= NAME_MAX_LENGTH):
         raise KeelError(
-            f"skill name is {len(candidate)} chars; required "
-            f"{NAME_MIN_LENGTH}-{NAME_MAX_LENGTH}"
+            f"skill name is {len(candidate)} characters; required "
+            f"{NAME_MIN_LENGTH}-{NAME_MAX_LENGTH} characters"
         )
 
     skill_dir = root_path / SKILLS_DIRNAME / candidate

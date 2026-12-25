@@ -13,9 +13,10 @@ The parser intentionally supports the frontmatter subset used by Keel skills:
 * literal/folded block scalars (``|``, ``>``, with optional ``-``/``+``)
 * booleans, null, and integers as plain scalars
 
-Anchors, aliases, tags, nested mappings, and flow mappings are rejected with a
-clear error instead of being silently misparsed. That keeps the pack portable
-and makes lint failures easy to understand.
+Anchors, aliases, tags, nested mappings, flow mappings, tab indentation, and
+over-deep inline lists are rejected with a clear error instead of being
+silently misparsed. That keeps the pack portable and makes lint failures easy
+to understand.
 """
 
 from __future__ import annotations
@@ -29,10 +30,13 @@ class FrontmatterError(ValueError):
     """Raised when a document's YAML frontmatter cannot be parsed."""
 
 
-_KEY_RE = re.compile(r"^([A-Za-z_][A-Za-z0-9_-]*):(?:\s*(.*))?$")
-_BLOCK_SCALAR_RE = re.compile(r"^([|>])([+-]?)\s*(?:#.*)?$")
-_INT_RE = re.compile(r"^[+-]?(?:0|[1-9]\d*)$")
-_FLOAT_RE = re.compile(r"^[+-]?(?:\d+\.\d*|\.\d+)(?:[eE][+-]?\d+)?$")
+_KEY_RE = re.compile(r"^([A-Za-z_][A-Za-z0-9_-]*):(?:\s*(.*))?\Z")
+_BLOCK_SCALAR_RE = re.compile(r"^([|>])([+-]?)\s*(?:#.*)?\Z")
+_INT_RE = re.compile(r"^[+-]?(?:0|[1-9]\d*)\Z")
+_FLOAT_RE = re.compile(r"^[+-]?(?:\d+\.\d*|\.\d+)(?:[eE][+-]?\d+)?\Z")
+_LINE_SPLIT_RE = re.compile(r"\r\n|\r|\n")
+
+MAX_INLINE_LIST_DEPTH = 32
 
 
 def estimate_tokens(text: str) -> int:
@@ -48,12 +52,38 @@ def estimate_tokens(text: str) -> int:
     return max(1, (len(text) + 3) // 4)
 
 
+def canonical_skill_text(text: str) -> str:
+    """Return the canonical text used for tokens, indexes, and rendering.
+
+    Strips a leading UTF-8 BOM, normalizes CRLF/CR to LF, and collapses
+    trailing newlines to exactly one when the text ended with a newline (text
+    without a trailing newline is left without one). Lint, the index, stats,
+    and installs all use this representation so token totals always agree.
+    """
+
+    if text.startswith("\ufeff"):
+        text = text[1:]
+    text = text.replace("\r\n", "\n").replace("\r", "\n")
+    had_trailing_newline = text.endswith("\n")
+    stripped = text.rstrip("\n")
+    if not stripped:
+        return ""
+    return stripped + "\n" if had_trailing_newline else stripped
+
+
 def _strip_inline_comment(text: str) -> str:
-    """Remove a YAML comment that starts at whitespace outside quotes."""
+    """Remove a YAML comment that starts at whitespace outside quotes.
+
+    Quotes only open a quoted scalar at the start of a value or flow item.
+    An apostrophe inside a plain scalar (``Don't``) is an ordinary character
+    and must not hide a trailing ``# comment``.
+    """
 
     quote: str | None = None
+    last_sig: str | None = None
     i = 0
-    while i < len(text):
+    n = len(text)
+    while i < n:
         ch = text[i]
         if quote == '"':
             if ch == "\\":
@@ -61,23 +91,48 @@ def _strip_inline_comment(text: str) -> str:
                 continue
             if ch == '"':
                 quote = None
+                last_sig = '"'
         elif quote == "'":
             if ch == "'":
-                if i + 1 < len(text) and text[i + 1] == "'":
+                if i + 1 < n and text[i + 1] == "'":
                     i += 2
                     continue
                 quote = None
+                last_sig = "'"
         else:
-            if ch in ("'", '"'):
-                quote = ch
+            if ch in "[{":
+                last_sig = ch
+            elif ch in "]}":
+                last_sig = ch
+            elif ch in ("'", '"'):
+                if last_sig is None or last_sig in "[,":
+                    quote = ch
+                else:
+                    last_sig = ch
             elif ch == "#" and (i == 0 or text[i - 1].isspace()):
                 return text[:i].rstrip()
+            elif not ch.isspace():
+                last_sig = ch
         i += 1
     return text.rstrip()
 
 
+def _at_flow_item_start(buf: list[str]) -> bool:
+    """True when the next non-space character would start a flow item."""
+
+    for char in reversed(buf):
+        if char in " \t":
+            continue
+        return char in "[,"
+    return True
+
+
 def _split_flow_list(inner: str) -> list[str]:
-    """Split ``a, "b, c", [d]`` on top-level commas."""
+    """Split ``a, "b, c", [d]`` on top-level commas.
+
+    Empty items such as ``[a, , b]`` raise :class:`FrontmatterError`; a single
+    trailing comma such as ``[a, b,]`` is accepted.
+    """
 
     parts: list[str] = []
     buf: list[str] = []
@@ -103,7 +158,7 @@ def _split_flow_list(inner: str) -> list[str]:
                     continue
                 quote = None
         else:
-            if ch in ("'", '"'):
+            if ch in ("'", '"') and _at_flow_item_start(buf):
                 quote = ch
                 buf.append(ch)
             elif ch in "[{":
@@ -115,7 +170,10 @@ def _split_flow_list(inner: str) -> list[str]:
                     raise FrontmatterError("unbalanced brackets in inline list")
                 buf.append(ch)
             elif ch == "," and depth == 0:
-                parts.append("".join(buf).strip())
+                item = "".join(buf).strip()
+                if not item:
+                    raise FrontmatterError("empty item in inline list")
+                parts.append(item)
                 buf = []
             else:
                 buf.append(ch)
@@ -127,12 +185,12 @@ def _split_flow_list(inner: str) -> list[str]:
     tail = "".join(buf).strip()
     if tail:
         parts.append(tail)
-    elif parts:
-        raise FrontmatterError("empty item in inline list")
+    # An empty tail after at least one item is a single trailing comma, which
+    # YAML flow sequences allow. Empty items in the middle already raised.
     return parts
 
 
-def _parse_scalar(token: str) -> Any:
+def _parse_scalar(token: str, depth: int = 0) -> Any:
     token = token.strip()
     if token == "":
         return ""
@@ -153,10 +211,14 @@ def _parse_scalar(token: str) -> Any:
     if token.startswith("["):
         if not token.endswith("]"):
             raise FrontmatterError(f"unterminated inline list: {token!r}")
+        if depth >= MAX_INLINE_LIST_DEPTH:
+            raise FrontmatterError(
+                f"inline list nesting exceeds {MAX_INLINE_LIST_DEPTH} levels"
+            )
         inner = token[1:-1].strip()
         if not inner:
             return []
-        return [_parse_scalar(part) for part in _split_flow_list(inner)]
+        return [_parse_scalar(part, depth + 1) for part in _split_flow_list(inner)]
     if token.startswith("{"):
         raise FrontmatterError("flow mappings are not supported in frontmatter")
     if token[0] in "&*!|>%@`":
@@ -176,34 +238,77 @@ def _parse_scalar(token: str) -> Any:
     return token
 
 
+def _fold_lines(lines: list[str]) -> str:
+    """Fold literal block lines using YAML's basic folding rules."""
+
+    folded: list[str] = []
+    for idx, line in enumerate(lines):
+        if idx == 0:
+            folded.append(line)
+        elif line == "" or lines[idx - 1] == "":
+            folded.append("\n" + line)
+        else:
+            folded.append(" " + line)
+    return "".join(folded)
+
+
+def _split_lines(text: str) -> tuple[list[str], bool]:
+    """Split on YAML newlines only, preserving Unicode line separators.
+
+    Returns ``(lines, ended_with_newline)``. A trailing newline does not
+    produce an extra empty element in ``lines``.
+    """
+
+    ended_with_newline = text.endswith(("\n", "\r"))
+    lines = _LINE_SPLIT_RE.split(text)
+    if ended_with_newline and lines and lines[-1] == "":
+        lines.pop()
+    return lines, ended_with_newline
+
+
 def parse_frontmatter(text: str) -> tuple[dict[str, Any], str]:
     """Parse leading ``---`` frontmatter and return ``(data, body)``.
 
     ``body`` is everything after the closing delimiter, with the newline that
     immediately follows the delimiter removed. Raises :class:`FrontmatterError`
-    if delimiters are missing, the YAML subset is violated, or a key repeats.
+    if delimiters are missing, the YAML subset is violated, indentation uses
+    tabs, or a key repeats.
     """
 
     if text.startswith("\ufeff"):
         text = text[1:]
-    lines = text.splitlines()
-    if not lines or lines[0].strip() != "---":
-        raise FrontmatterError("missing frontmatter: line 1 must be '---'")
+    lines, ended_with_newline = _split_lines(text)
+    if not lines or lines[0].rstrip(" \t") != "---":
+        raise FrontmatterError(
+            "missing frontmatter: line 1 must be '---' at column 0"
+        )
 
     end: int | None = None
     for idx in range(1, len(lines)):
-        if lines[idx].strip() in ("---", "..."):
+        # Document markers only count at column 0, so an indented ``---``
+        # inside a block scalar stays part of that scalar.
+        if lines[idx].rstrip(" \t") in ("---", "..."):
             end = idx
             break
     if end is None:
         raise FrontmatterError("unterminated frontmatter: closing '---' not found")
 
     fm_lines = lines[1:end]
-    body = "\n".join(lines[end + 1 :])
-    if text.endswith("\n") and body:
+    body_lines = lines[end + 1 :]
+    body = "\n".join(body_lines)
+    if ended_with_newline and body_lines:
         body += "\n"
-    elif not body and len(lines) > end + 1:
-        body = "\n"
+
+    # YAML forbids tabs as indentation. Reject them before any block scanning
+    # so block lists cannot silently accept tab-indented items.
+    for offset, raw in enumerate(fm_lines):
+        if raw.strip() == "":
+            continue
+        prefix = raw[: len(raw) - len(raw.lstrip(" \t"))]
+        if "\t" in prefix:
+            raise FrontmatterError(
+                f"line {offset + 2}: tabs cannot be used for indentation"
+            )
 
     data: dict[str, Any] = {}
     i = 0
@@ -247,37 +352,44 @@ def parse_frontmatter(text: str) -> tuple[dict[str, Any], str]:
                     break
                 block_lines.append(nxt)
                 i += 1
-            while block_lines and block_lines[-1] == "":
-                block_lines.pop()
-            indents = [len(ln) - len(ln.lstrip(" ")) for ln in block_lines if ln]
+            non_empty = [ln for ln in block_lines if ln.strip() != ""]
+            indents = [len(ln) - len(ln.lstrip(" ")) for ln in non_empty]
             indent = min(indents) if indents else 0
-            dedented = [ln[indent:] if ln else "" for ln in block_lines]
-            if style == "|":
-                value = "\n".join(dedented)
+            dedented: list[str] = []
+            for ln in block_lines:
+                if ln.strip() == "":
+                    dedented.append("")
+                else:
+                    dedented.append(ln[indent:])
+            if not non_empty:
+                value = "\n" * len(dedented) if chomp == "+" else ""
             else:
-                folded: list[str] = []
-                for idx, ln in enumerate(dedented):
-                    if idx == 0:
-                        folded.append(ln)
-                    elif ln == "" or dedented[idx - 1] == "":
-                        folded.append("\n" + ln)
-                    else:
-                        folded.append(" " + ln)
-                value = "".join(folded)
-            if chomp != "-" and value:
-                value += "\n"
+                base = "\n".join(dedented) if style == "|" else _fold_lines(dedented)
+                if chomp == "-":
+                    value = base.rstrip("\n")
+                elif chomp == "+":
+                    value = base + "\n"
+                else:
+                    value = base.rstrip("\n") + "\n"
             data[key] = value
             continue
 
         cleaned = _strip_inline_comment(rest) if rest else ""
         if cleaned == "":
-            # Peek ahead for an indented block list; otherwise an empty scalar.
+            # Peek ahead for an indented block list, skipping blank lines and
+            # comments that sit between ``key:`` and the first item.
             j = i + 1
-            while j < n and fm_lines[j].strip() == "":
+            while j < n and (
+                fm_lines[j].strip() == "" or fm_lines[j].strip().startswith("#")
+            ):
                 j += 1
-            if j < n and fm_lines[j].lstrip().startswith("- ") and fm_lines[j][0].isspace():
+            if (
+                j < n
+                and fm_lines[j][0] == " "
+                and fm_lines[j].lstrip(" ").startswith("- ")
+            ):
                 items: list[Any] = []
-                base_indent = len(fm_lines[j]) - len(fm_lines[j].lstrip())
+                base_indent = len(fm_lines[j]) - len(fm_lines[j].lstrip(" "))
                 i = j
                 while i < n:
                     item_raw = fm_lines[i]
@@ -285,14 +397,14 @@ def parse_frontmatter(text: str) -> tuple[dict[str, Any], str]:
                     if item_stripped == "" or item_stripped.startswith("#"):
                         i += 1
                         continue
-                    indent = len(item_raw) - len(item_raw.lstrip())
-                    if indent < base_indent or not item_stripped.startswith("- "):
+                    indent = len(item_raw) - len(item_raw.lstrip(" "))
+                    if indent < base_indent or not item_raw[indent:].startswith("- "):
                         break
                     if indent > base_indent:
                         raise FrontmatterError(
                             f"line {i + line_no_offset}: nested list items are not supported"
                         )
-                    item_text = item_stripped[2:].strip()
+                    item_text = item_raw[indent + 2 :].strip()
                     if item_text == "":
                         raise FrontmatterError(
                             f"line {i + line_no_offset}: empty list item"
@@ -311,4 +423,10 @@ def parse_frontmatter(text: str) -> tuple[dict[str, Any], str]:
     return data, body
 
 
-__all__ = ["FrontmatterError", "estimate_tokens", "parse_frontmatter"]
+__all__ = [
+    "FrontmatterError",
+    "MAX_INLINE_LIST_DEPTH",
+    "canonical_skill_text",
+    "estimate_tokens",
+    "parse_frontmatter",
+]

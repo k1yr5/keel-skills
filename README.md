@@ -3,7 +3,7 @@
 ![Keel Skills banner: Skills that stop your agent from writing slop.](assets/banner.svg)
 
 [![skills: 20](https://img.shields.io/badge/skills-20-2f6f4e)](skills/)
-[![tests: 43 passing](https://img.shields.io/badge/tests-43%20passing-2f6f4e)](tests/test_keel.py)
+[![tests: 68 passing](https://img.shields.io/badge/tests-68%20passing-2f6f4e)](tests/test_keel.py)
 [![dependencies: 0](https://img.shields.io/badge/dependencies-0-2f6f4e)](pyproject.toml)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776ab)](pyproject.toml)
 [![license: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
@@ -151,7 +151,7 @@ python -m keel export --target claude            # stdout
 python -m keel new review-my-code
 ```
 
-All commands accept `--root DIR` before the subcommand to point at another copy of the pack, or use the `KEEL_ROOT` environment variable.
+All commands accept `--root DIR` before the subcommand to point at another copy of the pack. The `KEEL_ROOT` environment variable works too, and when set it is authoritative: an invalid `KEEL_ROOT` fails with an error instead of silently using a different pack.
 
 ### `keel new`: add a skill without fighting the format
 
@@ -162,7 +162,9 @@ Updated skills.json (21 skill(s))
 Next: make the skill specific, then run 'keel lint'.
 ```
 
-The scaffold is deliberately lint-clean: all five sections, three numbered procedure steps, three anti-patterns, five checklist boxes, an example stub, and a description within bounds. Edit it until it would change an agent's next action, run `python -m keel lint`, and add the new skill's `data-files` entry in `pyproject.toml` so installed wheels ship it. `keel new` refuses to overwrite an existing skill and rolls back if the index cannot be rebuilt.
+The scaffold is deliberately lint-clean: all five sections, five numbered procedure steps, three anti-patterns, five checklist boxes, an example stub, and a description within bounds. Edit it until it would change an agent's next action, run `python -m keel lint`, and add the new skill's `data-files` entry in `pyproject.toml` so installed wheels ship it. `keel new` refuses to overwrite an existing skill and rolls back if the index cannot be rebuilt.
+
+**Wheel installs vs. a source checkout:** `scripts/bench_prompts.py`, `tests/`, `examples/`, the `.github/` workflow files, and `pyproject.toml` ship only in the source checkout, not in the installed wheel. `keel new` still works from a wheel install, but it edits the pack inside that environment (`<venv>/share/keel-skills`); adding a skill to future wheels still requires a checkout, the `pyproject.toml` data-files entry, and a rebuild.
 
 ---
 
@@ -280,7 +282,7 @@ keel-skills/
 ├── scripts/
 │   └── bench_prompts.py       # token cost vs configurable context budget
 ├── tests/
-│   └── test_keel.py           # stdlib unittest suite (43 tests)
+│   └── test_keel.py           # stdlib unittest suite (68 tests)
 ├── assets/                    # banner.svg and logo.svg
 ├── examples/                  # checked-in exports for Codex, Claude, Gemini, OpenCode, Cursor
 ├── community-skills/          # 10 opt-in domain skills; copied manually, never installed by default
@@ -312,7 +314,7 @@ Design decisions worth knowing:
 - **One source of truth.** Skills live only in `skills/`. `skills.json`, installs, exports, stats, and the bench are all derived from those files.
 - **No YAML dependency.** `frontmatter.py` parses exactly the subset a skill needs and rejects anchors, flow mappings, and ambiguous syntax with clear errors. Fields are single-line strings or simple lists, so there is no ambiguity about what an agent sees.
 - **Agent Skills first, adaptation where needed.** Claude Code, Codex, OpenCode, Gemini CLI, and custom paths consume the canonical `SKILL.md` layout. Cursor gets a `.mdc` rule with adapted frontmatter and the same body.
-- **Pack discovery.** Without `--root`, the CLI checks, in order: `KEEL_ROOT`, the current directory and its parents, the package checkout, and installed `share/keel-skills` data bundled in the wheel.
+- **Pack discovery.** Without `--root`, the CLI uses a set `KEEL_ROOT` if valid (an invalid value is an error, never a silent fallback). Otherwise it checks the current directory and its parents, the package checkout, and installed `share/keel-skills` data bundled in the wheel.
 
 ---
 
@@ -356,6 +358,6 @@ If you are adding a skill: `python -m keel new my-skill`, edit it until every li
 
 ## Star Keel Skills
 
-If this pack saves you one "Done! Tests should pass." moment, **[star the repo](../../stargazers)**. Stars help more developers find guardrails that keep agents honest, small, and verified. If you have a skill that stops a failure mode you keep seeing, send it in.
+If this pack saves you one "Done! Tests should pass." moment, **[star the repo](https://github.com/k1yr5/keel-skills/stargazers)**. Stars help more developers find guardrails that keep agents honest, small, and verified. If you have a skill that stops a failure mode you keep seeing, send it in.
 
 **License:** [MIT](LICENSE). Use it, fork it, ship it, teach with it.

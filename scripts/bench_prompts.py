@@ -25,7 +25,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from keel.catalog import find_pack_root, load_catalog  # noqa: E402
+from keel.catalog import KeelError, find_pack_root, load_catalog  # noqa: E402
 from keel.frontmatter import estimate_tokens  # noqa: E402
 from keel.table import format_table  # noqa: E402
 from keel.targets import TARGET_NAMES, get_target, render_export  # noqa: E402
@@ -50,7 +50,12 @@ def parse_budget(value: str) -> int:
         ) from exc
     if not math.isfinite(number) or number <= 0:
         raise argparse.ArgumentTypeError("budget must be a positive number of tokens")
-    tokens = int(round(number * multiplier))
+    scaled = number * multiplier
+    if not math.isfinite(scaled):
+        raise argparse.ArgumentTypeError(
+            f"budget {value!r} is too large; use a finite number of tokens"
+        )
+    tokens = int(round(scaled))
     if tokens <= 0:
         raise argparse.ArgumentTypeError("budget must be at least 1 token")
     return tokens
@@ -96,11 +101,22 @@ def _status(tokens: int, budget: int) -> tuple[str, str, str, bool]:
 
 
 def main(argv: list[str] | None = None) -> int:
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is not None:
+            try:
+                reconfigure(errors="replace")
+            except (AttributeError, ValueError, OSError):
+                pass
     parser = build_parser()
     args = parser.parse_args(argv)
 
-    root = find_pack_root(args.root)
-    catalog = sorted(load_catalog(root), key=lambda skill: skill.name)
+    try:
+        root = find_pack_root(args.root)
+        catalog = sorted(load_catalog(root), key=lambda skill: skill.name)
+    except KeelError as exc:
+        print(f"bench_prompts.py: error: {exc}", file=sys.stderr)
+        return 1
     budget = args.budget
 
     per_skill = sorted(

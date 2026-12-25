@@ -8,22 +8,31 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+from unittest import mock
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+from keel import installer as installer_module  # noqa: E402
 from keel.catalog import (  # noqa: E402
     INDEX_FILENAME,
+    NAME_RE,
     REQUIRED_FRONTMATTER,
     REQUIRED_SECTIONS,
+    TAG_RE,
+    VERSION_RE,
+    KeelError,
+    Skill,
     build_index,
     find_pack_root,
     load_catalog,
@@ -838,6 +847,604 @@ class EntryPointAndBenchTests(unittest.TestCase):
         )
         self.assertNotEqual(invalid.returncode, 0)
         self.assertIn("invalid budget", invalid.stderr)
+
+
+def _rewrite_frontmatter_name(skill_path: Path, literal: str) -> None:
+    """Replace the first ``name:`` line of a SKILL.md with ``literal``."""
+
+    lines = skill_path.read_text(encoding="utf-8").split("\n")
+    for index, line in enumerate(lines):
+        if line.startswith("name:"):
+            lines[index] = f"name: {literal}"
+            break
+    else:  # pragma: no cover - helper misuse
+        raise AssertionError(f"no name: line in {skill_path}")
+    skill_path.write_text("\n".join(lines), encoding="utf-8", newline="\n")
+
+
+def _files_under(root: Path) -> list[Path]:
+    if not root.exists():
+        return []
+    return sorted(path for path in root.rglob("*") if path.is_file())
+
+
+class InstallSecurityRegressionTests(unittest.TestCase):
+    """P0: names cannot escape destinations; installs are all-or-nothing."""
+
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.tmp = Path(self._tmp.name)
+
+    def _pack_with_corrupt_name(self, label: str, literal: str) -> Path:
+        pack = copy_pack(self.tmp / f"case-{label}")
+        # Alphabetically last skill: a non-fail-fast installer would have
+        # written the other 19 skills before reaching this one.
+        _rewrite_frontmatter_name(
+            pack / "skills" / "test-before-claim" / "SKILL.md", literal
+        )
+        return pack
+
+    def test_corrupt_frontmatter_name_cannot_write_anywhere(self) -> None:
+        abs_target = self.tmp / "abs-escape" / "g3_abs_target"
+        cases = [
+            ("relative", "../../../pwned-outside", "claude"),
+            ("absolute", json.dumps(abs_target.as_posix()), "claude"),
+            ("nested", "sub/evil", "claude"),
+            ("cursor", "../../cursor-escape", "cursor"),
+            ("path", "../path-escape", "path"),
+        ]
+        for label, literal, target in cases:
+            with self.subTest(label=label):
+                pack = self._pack_with_corrupt_name(label, literal)
+                holder = self.tmp / f"holder-{label}"
+                holder.mkdir()
+                dest = holder / "dest"
+                args: list[object] = [
+                    "--root", pack, "install", "all", "--target", target,
+                ]
+                if target == "path":
+                    args.extend(["--path", holder / "sub" / "custom"])
+                else:
+                    args.extend(["--dest", dest])
+                code, out, err = run_cli(args)
+                self.assertEqual(code, 1, err)
+                self.assertEqual(out, "")
+                self.assertTrue(err.startswith("keel: error:"), err)
+                self.assertNotIn("Traceback", err)
+                self.assertEqual(_files_under(holder), [])
+                self.assertFalse((holder / "dest").exists())
+                self.assertFalse((holder / "sub").exists())
+        self.assertFalse(abs_target.exists())
+        self.assertFalse(abs_target.parent.exists())
+
+    def test_invalid_names_from_cli_are_rejected_without_writes(self) -> None:
+        dest = self.tmp / "cli-dest"
+        for bad in (
+            "../escape",
+            "sub/evil",
+            "..\\escape",
+            "C:/absolute",
+            " lazy-senior-dev ",
+            "lazy-senior-dev\n",
+        ):
+            with self.subTest(name=bad):
+                code, out, err = run_cli(
+                    [
+                        "--root", REPO_ROOT, "install", bad,
+                        "--target", "claude", "--dest", dest,
+                    ]
+                )
+                self.assertEqual(code, 1)
+                self.assertEqual(out, "")
+                self.assertIn("keel: error:", err)
+                self.assertIn("invalid skill name", err)
+                self.assertNotIn("Traceback", err)
+                self.assertFalse(dest.exists())
+
+    def test_installer_defense_in_depth_rejects_bad_skill_objects(self) -> None:
+        dest = self.tmp / "iso-dest"
+        bad_name = Skill(
+            directory="lazy-senior-dev",
+            rel_path="skills/lazy-senior-dev/SKILL.md",
+            path=Path("unused"),
+            raw="unused",
+            frontmatter={"name": "../escape"},
+            body="",
+            tokens=1,
+        )
+        with mock.patch.object(installer_module, "load_catalog", return_value=[bad_name]):
+            with self.assertRaisesRegex(KeelError, "invalid name"):
+                install_skills(REPO_ROOT, ["all"], "claude", dest_root=dest)
+        self.assertFalse(dest.exists())
+
+        mismatched = Skill(
+            directory="minimal-diff",
+            rel_path="skills/minimal-diff/SKILL.md",
+            path=Path("unused"),
+            raw="unused",
+            frontmatter={"name": "lazy-senior-dev"},
+            body="",
+            tokens=1,
+        )
+        with mock.patch.object(installer_module, "load_catalog", return_value=[mismatched]):
+            with self.assertRaisesRegex(KeelError, "does not match directory"):
+                install_skills(REPO_ROOT, ["all"], "claude", dest_root=dest)
+        self.assertFalse(dest.exists())
+
+    def test_readonly_destination_aborts_install_all_with_no_partial_files(self) -> None:
+        dest = self.tmp / "readonly-dest"
+        target = dest / ".claude" / "skills" / "minimal-diff" / "SKILL.md"
+        target.parent.mkdir(parents=True)
+        target.write_text("ORIGINAL CONTENT\n", encoding="utf-8", newline="\n")
+        os.chmod(target, stat.S_IREAD)
+        try:
+            code, out, err = run_cli(
+                ["--root", REPO_ROOT, "install", "all", "--target", "claude", "--dest", dest]
+            )
+        finally:
+            os.chmod(target, stat.S_IREAD | stat.S_IWRITE)
+        self.assertEqual(code, 1, err)
+        self.assertEqual(out, "")
+        self.assertIn("destination is not writable", err)
+        self.assertNotIn("Traceback", err)
+        self.assertEqual(target.read_text(encoding="utf-8"), "ORIGINAL CONTENT\n")
+        self.assertEqual(_files_under(dest), [target])
+        leftovers = [p.name for p in dest.rglob(".keel-*")]
+        self.assertEqual(leftovers, [])
+
+    def test_failed_commit_rolls_back_new_files(self) -> None:
+        dest = self.tmp / "rollback-new"
+        real_replace = os.replace
+        calls = {"count": 0}
+
+        def flaky_replace(src: object, dst: object) -> None:
+            calls["count"] += 1
+            if calls["count"] == 3:
+                raise PermissionError("simulated replace failure")
+            real_replace(src, dst)
+
+        with mock.patch.object(installer_module.os, "replace", side_effect=flaky_replace):
+            with self.assertRaises(PermissionError):
+                install_skills(
+                    REPO_ROOT,
+                    ["lazy-senior-dev", "minimal-diff", "root-cause-first"],
+                    "cursor",
+                    dest_root=dest,
+                )
+        self.assertGreaterEqual(calls["count"], 3)
+        self.assertEqual(_files_under(dest), [])
+        self.assertEqual(list(dest.rglob(".keel-*")) if dest.exists() else [], [])
+
+    def test_failed_commit_restores_overwritten_files(self) -> None:
+        dest = self.tmp / "rollback-old"
+        lazy = dest / ".claude" / "skills" / "lazy-senior-dev" / "SKILL.md"
+        minimal = dest / ".claude" / "skills" / "minimal-diff" / "SKILL.md"
+        for path, content in ((lazy, "ORIGINAL LAZY\n"), (minimal, "ORIGINAL MINIMAL\n")):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(content, encoding="utf-8", newline="\n")
+
+        real_replace = os.replace
+        calls = {"count": 0}
+        failed = {"done": False}
+
+        def flaky_replace(src: object, dst: object) -> None:
+            calls["count"] += 1
+            if calls["count"] == 3 and not failed["done"]:
+                failed["done"] = True
+                raise PermissionError("simulated replace failure")
+            real_replace(src, dst)
+
+        with mock.patch.object(installer_module.os, "replace", side_effect=flaky_replace):
+            with self.assertRaises(PermissionError):
+                install_skills(
+                    REPO_ROOT,
+                    ["lazy-senior-dev", "minimal-diff", "root-cause-first"],
+                    "claude",
+                    dest_root=dest,
+                )
+        self.assertTrue(failed["done"])
+        self.assertEqual(lazy.read_text(encoding="utf-8"), "ORIGINAL LAZY\n")
+        self.assertEqual(minimal.read_text(encoding="utf-8"), "ORIGINAL MINIMAL\n")
+        self.assertEqual(_files_under(dest), sorted([lazy, minimal]))
+        self.assertEqual(list(dest.rglob(".keel-*")), [])
+
+
+class FrontmatterRobustnessRegressionTests(unittest.TestCase):
+    """P2 parser, lint, and index edge cases from the QA reports."""
+
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.tmp = Path(self._tmp.name)
+
+    def test_deep_inline_list_raises_frontmatter_error(self) -> None:
+        nested = "[" * 3000 + "x" + "]" * 3000
+        with self.assertRaisesRegex(FrontmatterError, "nesting"):
+            parse_frontmatter(f"---\ntags: {nested}\n---\n")
+        data, _ = parse_frontmatter("---\ntags: [a, [b, c]]\n---\n")
+        self.assertEqual(data["tags"], ["a", ["b", "c"]])
+        # _parse_scalar is not public; reach it only through the documented entry.
+        with self.assertRaisesRegex(FrontmatterError, "nesting"):
+            parse_frontmatter("---\na: " + "[" * 33 + "x" + "]" * 33 + "\n---\n")
+
+    def test_lint_and_list_handle_deep_inline_list_without_traceback(self) -> None:
+        pack = copy_pack(self.tmp)
+        skill_path = pack / "skills" / "lazy-senior-dev" / "SKILL.md"
+        text = skill_path.read_text(encoding="utf-8")
+        nested = "[" * 1500 + "x" + "]" * 1500
+        old_tags = "tags: [yagni, minimalism, code-quality, over-engineering]"
+        self.assertIn(old_tags, text)
+        skill_path.write_text(
+            text.replace(old_tags, f"tags: {nested}", 1), encoding="utf-8", newline="\n"
+        )
+        code, out, err = run_cli(["--root", pack, "lint", "--no-index", "--json"])
+        self.assertEqual(code, 1)
+        self.assertEqual(err, "")
+        payload = json.loads(out)
+        self.assertFalse(payload["ok"])
+        self.assertIn("frontmatter", {issue["code"] for issue in payload["issues"]})
+
+        code, out, err = run_cli(["--root", pack, "list"])
+        self.assertEqual(code, 1)
+        self.assertEqual(out, "")
+        self.assertIn("keel: error:", err)
+        self.assertNotIn("Traceback", err)
+
+    def test_regexes_reject_trailing_newline_and_lint_flags_it(self) -> None:
+        self.assertIsNone(NAME_RE.match("foo\n"))
+        self.assertIsNone(TAG_RE.match("draft\n"))
+        self.assertIsNone(VERSION_RE.match("1.0.0\n"))
+
+        pack = copy_pack(self.tmp)
+        skill_path = pack / "skills" / "lazy-senior-dev" / "SKILL.md"
+        text = skill_path.read_text(encoding="utf-8")
+        text = text.replace(
+            "tags: [yagni, minimalism, code-quality, over-engineering]",
+            'tags: ["yagni\\n", minimalism, code-quality, over-engineering]',
+            1,
+        )
+        text = text.replace("version: 1.0.0", 'version: "1.0.0\\n"', 1)
+        skill_path.write_text(text, encoding="utf-8", newline="\n")
+        report = lint_pack(pack, check_index=False)
+        codes = {issue.code for issue in report.issues}
+        self.assertFalse(report.ok)
+        self.assertIn("tag-format", codes)
+        self.assertIn("version-format", codes)
+
+    def test_padded_description_fails_raw_length_check(self) -> None:
+        pack = copy_pack(self.tmp)
+        skill_path = pack / "skills" / "lazy-senior-dev" / "SKILL.md"
+        lines = skill_path.read_text(encoding="utf-8").split("\n")
+        padded = " " * 10 + "x" * 240 + " " * 10
+        for index, line in enumerate(lines):
+            if line.startswith("description:"):
+                lines[index] = f'description: "{padded}"'
+                break
+        skill_path.write_text("\n".join(lines), encoding="utf-8", newline="\n")
+        report = lint_pack(pack, check_index=False)
+        self.assertFalse(report.ok)
+        issue = next(i for i in report.issues if i.code == "description-length")
+        self.assertIn("description is 260 chars", issue.message)
+
+    def test_canonical_tokens_match_between_lint_index_and_stats(self) -> None:
+        pack = copy_pack(self.tmp)
+        skill_path = pack / "skills" / "lazy-senior-dev" / "SKILL.md"
+        canonical = skill_path.read_text(encoding="utf-8")
+        # UTF-8 BOM, CRLF line endings, and five trailing blank lines must not
+        # change the canonical token count used by lint, index, or stats.
+        noisy = b"\xef\xbb\xbf" + (canonical + "\n" * 5).replace("\n", "\r\n").encode("utf-8")
+        skill_path.write_bytes(noisy)
+        report = lint_pack(pack, check_index=False)
+        self.assertTrue(report.ok, [issue.format() for issue in report.errors])
+        stats = compute_stats(pack)
+        catalog = load_catalog(pack)
+        built = build_index(catalog)
+        self.assertEqual(report.total_tokens, stats.canonical_tokens)
+        self.assertEqual(report.total_tokens, built["total_tokens"])
+        self.assertEqual(
+            sum(item.tokens for item in report.skills), stats.canonical_tokens
+        )
+        lazy = next(item for item in built["skills"] if item["name"] == "lazy-senior-dev")
+        lazy_report = next(item for item in report.skills if item.name == "lazy-senior-dev")
+        self.assertEqual(lazy["tokens"], lazy_report.tokens)
+        self.assertEqual(lazy["tokens"], 842)
+
+    def test_block_scalar_dashes_and_tabs_and_indented_open(self) -> None:
+        data, body = parse_frontmatter("---\na: |\n  b\n  ---\n  c\n---\nbody\n")
+        self.assertEqual(data["a"], "b\n---\nc\n")
+        self.assertEqual(body, "body\n")
+
+        with self.assertRaisesRegex(FrontmatterError, "tabs cannot be used"):
+            parse_frontmatter("---\ntags:\n\t- yagni\n\t- minimalism\n---\n")
+        with self.assertRaisesRegex(FrontmatterError, "missing frontmatter"):
+            parse_frontmatter("  ---\nname: x\n---\nbody\n")
+        with self.assertRaisesRegex(FrontmatterError, "tabs cannot be used"):
+            parse_frontmatter("---\nname: x\n  \t# tab indent\n---\n")
+
+    def test_apostrophe_in_plain_scalar_keeps_inline_comment(self) -> None:
+        data, _ = parse_frontmatter(
+            "---\ndescription: Don't do this # trailing comment\n---\n"
+        )
+        self.assertEqual(data["description"], "Don't do this")
+        data, _ = parse_frontmatter(
+            "---\ntags:\n  - Don't stop # comment\n  - \"keep # hash\" # outer\n---\n"
+        )
+        self.assertEqual(data["tags"], ["Don't stop", "keep # hash"])
+        data, body = parse_frontmatter(
+            '---\ndescription: "hash # inside" # outside\n---\nbody # not a comment\n'
+        )
+        self.assertEqual(data["description"], "hash # inside")
+        self.assertEqual(body, "body # not a comment\n")
+
+    def test_flow_list_trailing_comma_and_empty_items(self) -> None:
+        data, _ = parse_frontmatter("---\ntags: [a, b,]\n---\n")
+        self.assertEqual(data["tags"], ["a", "b"])
+        data, _ = parse_frontmatter("---\ntags: [a, b,] # comment\n---\n")
+        self.assertEqual(data["tags"], ["a", "b"])
+        data, _ = parse_frontmatter("---\ntags: [\"a # b\", it's, c]\n---\n")
+        self.assertEqual(data["tags"], ["a # b", "it's", "c"])
+        for bad in ("[a, , b]", "[a,,]", "[, a]", "[,]", "[a, [b, , c]]"):
+            with self.subTest(bad=bad):
+                with self.assertRaisesRegex(FrontmatterError, "empty item"):
+                    parse_frontmatter(f"---\ntags: {bad}\n---\n")
+
+    def test_deep_json_index_returns_error_instead_of_recursion(self) -> None:
+        pack = copy_pack(self.tmp)
+        (pack / INDEX_FILENAME).write_text("[" * 50000 + "]" * 50000, encoding="utf-8")
+        data, error = read_index(pack)
+        self.assertIsNone(data)
+        self.assertIsNotNone(error)
+        self.assertIn("not valid JSON", error)
+        code, out, err = run_cli(["--root", pack, "lint", "--json"])
+        self.assertEqual(code, 1)
+        self.assertEqual(err, "")
+        payload = json.loads(out)
+        self.assertFalse(payload["ok"])
+        self.assertIn("index-missing", {issue["code"] for issue in payload["issues"]})
+
+    def test_block_scalar_chomping(self) -> None:
+        keep, _ = parse_frontmatter("---\na: |+\n  x\n\n\n---\n")
+        self.assertEqual(keep["a"], "x\n\n\n")
+        strip, _ = parse_frontmatter("---\na: |-\n  x\n\n\n---\n")
+        self.assertEqual(strip["a"], "x")
+        clip, _ = parse_frontmatter("---\na: |\n  x\n\n\n---\n")
+        self.assertEqual(clip["a"], "x\n")
+        folded_keep, _ = parse_frontmatter("---\na: >+\n  a\n  b\n\n\n---\n")
+        self.assertEqual(folded_keep["a"], "a b\n\n\n")
+        folded_strip, _ = parse_frontmatter("---\na: >-\n  a\n  b\n---\n")
+        self.assertEqual(folded_strip["a"], "a b")
+
+    def test_atx_closing_hashes_require_space(self) -> None:
+        headings, _ = scan_headings(
+            "## C#\n## F#\n## Title ##\n## Foo # bar\n### nested\nbody\n", 2
+        )
+        self.assertEqual(
+            [heading.title for heading in headings],
+            ["C#", "F#", "Title", "Foo # bar"],
+        )
+
+    def test_unicode_line_separator_not_split_in_body(self) -> None:
+        data, body = parse_frontmatter("---\na: 1\n---\nline1\u2028line2\n")
+        self.assertEqual(data["a"], 1)
+        self.assertEqual(body, "line1\u2028line2\n")
+        data, body = parse_frontmatter("---\na: 1\n---\npara1\u2029para2\n")
+        self.assertEqual(data["a"], 1)
+        self.assertEqual(body, "para1\u2029para2\n")
+
+    def test_index_with_utf8_bom_is_readable(self) -> None:
+        pack = copy_pack(self.tmp)
+        index_path = pack / INDEX_FILENAME
+        raw = index_path.read_bytes()
+        index_path.write_bytes(b"\xef\xbb\xbf" + raw)
+        data, error = read_index(pack)
+        self.assertIsNone(error)
+        self.assertIsNotNone(data)
+        self.assertEqual(data["count"], 20)
+        # lint_pack compares parsed JSON, so a BOM is fine once it is readable.
+        report = lint_pack(pack)
+        self.assertTrue(report.ok, [issue.format() for issue in report.errors])
+        self.assertTrue(report.index_ok)
+
+    def test_comment_before_first_block_list_item(self) -> None:
+        data, _ = parse_frontmatter(
+            "---\ntags:\n  # comment\n  - a\n  - b\n---\n"
+        )
+        self.assertEqual(data["tags"], ["a", "b"])
+        data, _ = parse_frontmatter(
+            "---\ntags:\n\n  # comment\n\n  - a # inline\n  # between\n  - b\nversion: 1.0.0\n---\n"
+        )
+        self.assertEqual(data["tags"], ["a", "b"])
+        self.assertEqual(data["version"], "1.0.0")
+
+
+class CliRobustnessRegressionTests(unittest.TestCase):
+    """P1/P2 CLI, encoding, KEEL_ROOT, bench, and scaffold regressions."""
+
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.tmp = Path(self._tmp.name)
+
+    def _run_keel_bytes(
+        self, pack: Path, args: list[str], encoding: str = "cp1254"
+    ) -> subprocess.CompletedProcess[bytes]:
+        env = os.environ.copy()
+        env["PYTHONIOENCODING"] = encoding
+        env["PYTHONUTF8"] = "0"
+        env.pop("KEEL_ROOT", None)
+        return subprocess.run(
+            [sys.executable, "-m", "keel", "--root", str(pack), *args],
+            cwd=REPO_ROOT,
+            env=env,
+            capture_output=True,
+            timeout=60,
+        )
+
+    def test_cp1254_pipe_handles_emoji_bom_and_invalid_names_cleanly(self) -> None:
+        pack = copy_pack(self.tmp)
+        skill_path = pack / "skills" / "lazy-senior-dev" / "SKILL.md"
+        text = skill_path.read_text(encoding="utf-8")
+        lines = text.split("\n")
+        for index, line in enumerate(lines):
+            if line.startswith("description:"):
+                lines[index] = (
+                    'description: "Apply YAGNI discipline with rocket \U0001f680, '
+                    'caf\u00e9, and enough words to stay a valid skill description."'
+                )
+                break
+        skill_path.write_bytes(
+            b"\xef\xbb\xbf" + "\n".join(lines).encode("utf-8")
+        )
+
+        listed = self._run_keel_bytes(pack, ["list"])
+        self.assertEqual(listed.returncode, 0, listed.stderr)
+        self.assertNotIn(b"Traceback", listed.stdout + listed.stderr)
+        self.assertEqual(listed.stderr, b"")
+        listed_text = listed.stdout.decode("cp1254", errors="replace")
+        self.assertIn("lazy-senior-dev", listed_text)
+        self.assertIn("?", listed_text)  # unencodable emoji was replaced
+
+        shown = self._run_keel_bytes(pack, ["show", "lazy-senior-dev"])
+        self.assertEqual(shown.returncode, 0, shown.stderr)
+        self.assertNotIn(b"Traceback", shown.stdout + shown.stderr)
+        self.assertNotIn(b"\xef\xbb\xbf", shown.stdout)
+        self.assertIn(b"# Lazy Senior Dev", shown.stdout)
+
+        dest = self.tmp / "pipe-dest"
+        installed = self._run_keel_bytes(
+            pack, ["install", "all", "--target", "claude", "--dest", str(dest)]
+        )
+        self.assertEqual(installed.returncode, 0, installed.stderr)
+        self.assertNotIn(b"Traceback", installed.stdout + installed.stderr)
+        installed_text = installed.stdout.decode("cp1254", errors="replace")
+        self.assertEqual(len([l for l in installed_text.splitlines() if l.startswith("wrote ")]), 20)
+        self.assertIn("Installed 20 skill(s)", installed_text)
+        self.assertEqual(len(_files_under(dest / ".claude" / "skills")), 20)
+        written = (dest / ".claude" / "skills" / "lazy-senior-dev" / "SKILL.md").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("\U0001f680", written)
+
+        # An invalid non-ASCII slug must fail cleanly with zero writes, even
+        # when stderr is a cp1254 pipe and cannot encode the name.
+        bad_pack = copy_pack(self.tmp / "bad-pack")
+        _rewrite_frontmatter_name(
+            bad_pack / "skills" / "test-before-claim" / "SKILL.md",
+            json.dumps("caf\u00e9-\U0001f680"),
+        )
+        bad_dest = self.tmp / "bad-dest"
+        rejected = self._run_keel_bytes(
+            bad_pack, ["install", "all", "--target", "claude", "--dest", str(bad_dest)]
+        )
+        self.assertEqual(rejected.returncode, 1)
+        self.assertNotIn(b"Traceback", rejected.stdout + rejected.stderr)
+        self.assertEqual(rejected.stdout, b"")
+        rejected_err = rejected.stderr.decode("cp1254", errors="replace")
+        self.assertTrue(rejected_err.startswith("keel: error:"), rejected_err)
+        self.assertFalse(bad_dest.exists())
+
+    def test_broken_pipe_returns_zero_without_stderr(self) -> None:
+        class BrokenOut:
+            def write(self, _text: str) -> int:
+                raise BrokenPipeError(32, "Broken pipe")
+
+            def flush(self) -> None:
+                pass
+
+        err = io.StringIO()
+        with mock.patch.object(sys, "stdout", BrokenOut()), redirect_stderr(err):
+            code = main(["--root", str(REPO_ROOT), "list"])
+        self.assertEqual(code, 0)
+        self.assertEqual(err.getvalue(), "")
+
+    def test_keel_root_invalid_fails_loudly_and_valid_is_honored(self) -> None:
+        missing = self.tmp / "does-not-exist"
+        with mock.patch.dict(os.environ, {"KEEL_ROOT": str(missing)}):
+            with self.assertRaisesRegex(KeelError, "KEEL_ROOT"):
+                find_pack_root()
+            code, out, err = run_cli(["lint"])
+            self.assertEqual(code, 1)
+            self.assertEqual(out, "")
+            self.assertIn("KEEL_ROOT", err)
+            self.assertNotIn("Traceback", err)
+        self.assertFalse(missing.exists())
+
+        not_a_pack = self.tmp / "empty-dir"
+        not_a_pack.mkdir()
+        with mock.patch.dict(os.environ, {"KEEL_ROOT": str(not_a_pack)}):
+            with self.assertRaisesRegex(KeelError, "is not a keel-skills pack"):
+                find_pack_root()
+
+        pack = copy_pack(self.tmp / "env-pack")
+        scaffold_skill(pack, "extra-skill")
+        index_text = (pack / INDEX_FILENAME).read_text(encoding="utf-8")
+        self.assertIn("extra-skill", index_text)
+        with mock.patch.dict(os.environ, {"KEEL_ROOT": str(pack)}):
+            self.assertEqual(find_pack_root(), pack.resolve())
+            code, out, err = run_cli(["list", "--json"])
+        self.assertEqual(code, 0, err)
+        payload = json.loads(out)
+        self.assertEqual(len(payload), 21)
+        self.assertIn("extra-skill", [item["name"] for item in payload])
+
+    def test_bench_handles_overflow_budget_and_bad_root_without_traceback(self) -> None:
+        script = REPO_ROOT / "scripts" / "bench_prompts.py"
+        env = os.environ.copy()
+        env.pop("KEEL_ROOT", None)
+        overflow = subprocess.run(
+            [sys.executable, str(script), "--budget", "1e308k"],
+            cwd=REPO_ROOT,
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        self.assertEqual(overflow.returncode, 2)
+        self.assertIn("too large", overflow.stderr)
+        self.assertNotIn("Traceback", overflow.stderr)
+        self.assertNotIn("OverflowError", overflow.stderr)
+
+        huge = subprocess.run(
+            [sys.executable, str(script), "--root", str(REPO_ROOT), "--budget", "1e300m"],
+            cwd=REPO_ROOT,
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        self.assertEqual(huge.returncode, 0, huge.stderr)
+        self.assertIn("FITS", huge.stdout)
+        self.assertNotIn("Traceback", huge.stderr)
+
+        bad_root = subprocess.run(
+            [sys.executable, str(script), "--root", str(self.tmp / "no-such-pack")],
+            cwd=REPO_ROOT,
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        self.assertEqual(bad_root.returncode, 1)
+        self.assertEqual(bad_root.stdout, "")
+        self.assertTrue(bad_root.stderr.startswith("bench_prompts.py: error:"), bad_root.stderr)
+        self.assertNotIn("Traceback", bad_root.stderr)
+        self.assertNotIn("KeelError", bad_root.stderr)
+
+    def test_scaffold_reserved_device_names_and_length_message(self) -> None:
+        pack = copy_pack(self.tmp)
+        for name in ("con", "prn", "aux", "nul", "com1", "lpt9"):
+            with self.subTest(name=name):
+                code, out, err = run_cli(["--root", pack, "new", name])
+                self.assertEqual(code, 1)
+                self.assertEqual(out, "")
+                self.assertIn("is reserved", err)
+                self.assertNotIn("Traceback", err)
+        code, out, err = run_cli(["--root", pack, "new", "a"])
+        self.assertEqual(code, 1)
+        self.assertIn("1 characters; required 2-64 characters", err)
+        # None of the rejected attempts changed the pack.
+        self.assertTrue(lint_pack(pack).ok)
 
 
 if __name__ == "__main__":
