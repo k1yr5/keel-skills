@@ -56,7 +56,7 @@ A curated pack of 20+ guardrail skills for coding agents, plus a zero-dependency
 - **20+ guardrail skills.** Currently 20 core skills in `skills/` plus 10 optional community skills in `community-skills/`.
 - **Six install targets.** Claude Code, Codex, OpenCode, Cursor, and Gemini CLI, plus a custom path; bundle exports produce `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, or `.cursor/rules/keel-skills.mdc`.
 - **Zero runtime dependencies.** The CLI uses the Python standard library only.
-- **Plain Markdown skills.** No hooks, no daemons, no executable scripts, no MCP server required.
+- **Plain Markdown skills.** No hooks, no daemons, no bundled scripts in the skills, no MCP server required.
 - **Enforced structure.** `keel lint` checks frontmatter, the five required sections, counts, and token budgets, and verifies `skills.json` is in sync.
 - **Measured token cost.** `keel stats` reports per-skill and per-target estimated tokens using `ceil(chars / 4)`.
 - **MIT licensed.** See the repository `LICENSE`.

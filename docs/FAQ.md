@@ -2,7 +2,7 @@
 
 Twelve questions people actually ask before installing keel-skills.
 
-Commands below use `keel`, which you get by running `pip install .` from a clone (Python 3.10 or newer, no runtime dependencies). From a clone without installing the package, run `python -m keel` from the repository root instead; it is the same CLI. Every command also accepts `--root DIR` before the subcommand if the pack lives somewhere else, or reads `KEEL_ROOT` from the environment.
+Commands below use `keel`, which you get by running `pip install .` from a clone (Python 3.10 or newer, no runtime dependencies). From a clone without installing the package, run `python -m keel` from the repository root instead; it is the same CLI. The CLI also accepts `--root DIR` before the subcommand if the pack lives somewhere else, and reads `KEEL_ROOT` from the environment.
 
 ---
 
@@ -27,7 +27,7 @@ For agents that read project instructions instead of loading skills, `keel expor
 
 ## 2. Where does `keel install` put my skills?
 
-Paths are relative to `--dest`, which defaults to the current directory. So `keel install lazy-senior-dev --target claude` writes `./.claude/skills/lazy-senior-dev/SKILL.md`.
+Paths are relative to `--dest`, which defaults to the current directory. So `keel install lazy-senior-dev --target claude` writes `.claude/skills/lazy-senior-dev/SKILL.md` under the current directory.
 
 ```bash
 # One skill into the current project
@@ -66,7 +66,7 @@ It depends on how you deliver them.
 - The pack totals about **20.8k estimated tokens** across all canonical files, of which about **18.4k** is body text.
 - Individual skills range from about **840 to 1,180 estimated tokens** each.
 - Frontmatter overhead averages about **121 estimated tokens per skill** for Claude Code, Codex, OpenCode, and Gemini CLI, and about **59 per skill** for Cursor rules, where keel renders a smaller frontmatter block.
-- Metadata alone (name, description, trigger, tags) is what a discovery pass reads. A maximal 240-character description plus 320-character `when_to_use` costs roughly 160–200 estimated tokens before the body. `scripts/bench_prompts.py` reports 1,029 estimated tokens for name-plus-description metadata across the 20 skills, 1,057 for a median full skill, and 20,832 for all canonical files.
+- A host using progressive disclosure reads lightweight metadata (at minimum name and description) first, and loads the body only when the skill matches. A maximal 240-character description plus 320-character `when_to_use` costs roughly 160–200 estimated tokens before the body. `scripts/bench_prompts.py` reports 1,029 estimated tokens for name-plus-description metadata across the 20 skills, 1,057 for a median full skill, and 20,832 for all canonical files.
 
 **Exported bundles.** `keel export` flattens every core skill into one rules file. The checked-in `examples/AGENTS.md` is about 83 KB, or roughly **20.7k estimated tokens**, and a host that treats that file as always-on carries all of it on every request. That is fine for a capable context window, but it is not free. For a smaller bundle, copy only the skills you want into a separate pack directory and export that pack with `--root`.
 
