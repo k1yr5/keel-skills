@@ -16,6 +16,8 @@ keel stats
 
 `keel new` scaffolds a lint-clean draft, updates `skills.json`, and refuses to overwrite an existing skill or use a reserved command name (`all`, `new`, `list`, `show`, `install`, `lint`, `stats`, `export`, `index`).
 
+`keel` is the console script created by `pip install .` (Python 3.10+). If you have not installed the package, use `python -m keel` from the repository root instead; every command in this guide accepts either form.
+
 ---
 
 ## 1. File layout
@@ -43,7 +45,7 @@ Every keel skill has exactly these five fields. Any additional field is a lint e
 | `description` | single-line string | Required; 40–240 characters after trimming; no newline | What behavior changes and why it matters. This is the skill's value proposition. |
 | `when_to_use` | single-line string | Required; 20–320 characters after trimming; no newline | Concrete triggers: task types, files, risk signals, or phrases. This is how the agent knows to load it. |
 | `tags` | list of strings | Required; 1–6 items; each `^[a-z0-9]+(?:-[a-z0-9]+)*$`; no duplicates | Retrieval labels for `keel list --tag <tag>`. |
-| `version` | string | Required; quoted semantic version such as `"1.0.0"`; optional prerelease/build suffix | Bump when the rule or procedure changes. Start at `"1.0.0"` for a shipped skill, `"0.1.0"` for a draft. |
+| `version` | string | Required; semantic version string such as `"1.0.0"` (quote it so YAML cannot coerce it); optional prerelease/build suffix | Bump when the rule or procedure changes. Start at `"1.0.0"` for a shipped skill, `"0.1.0"` for a draft. |
 
 ### Example frontmatter
 
@@ -62,7 +64,7 @@ version: "1.0.0"
 - **Only five fields.** Keel's portable subset does not allow `author`, `license`, `allowed-tools`, `metadata`, or other Agent Skills extensions. Cursor frontmatter is generated at install/export time; do not write it yourself.
 - **YAML subset only.** Supported: `key: scalar` (plain, single-quoted, or double-quoted), inline lists (`[a, b]`), block lists, literal/folded block scalars, booleans, null, and integers. Rejected: nested mappings, flow mappings (`{a: b}`), anchors, aliases, and duplicate keys.
 - **Quote `version`.** Lint requires a string. Quoting also prevents surprises if a version is shortened to `1.0` later.
-- **Keep `description` and `when_to_use` on one line each.** Folded scalars (`>`) would introduce newlines and fail lint.
+- **Keep `description` and `when_to_use` on one line each.** Lint rejects embedded newlines, and block scalars (`>` or `|`) make it easy to trip that rule. Plain quoted strings are the simplest choice.
 - **Description earns attention; `when_to_use` earns the load.** Do not repeat the same sentence in both.
 
 | Weak | Better |

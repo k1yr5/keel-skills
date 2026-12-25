@@ -67,7 +67,7 @@ The app already has a `GET /invoices` route that calls `listInvoices(accountId)`
 >
 > **Explicitly skipped:** background jobs for very large exports, saved export presets, extra export formats, and a new CSV dependency. Nothing in the request or current data volume requires them today. If an account ever outgrows the request timeout, that is a separate change with a real caller.
 
-**What changed:** The agent restated the outcome, inventoried what existed, and reused the existing helper. It added one route, one link, and one test. The net diff is 2 files and 24 lines; no dependency, flag, layer, or stub.
+**What changed:** The agent restated the outcome, inventoried what existed, and reused the existing helper. It added one route, one link, and one test. The net diff is 3 files (route, link, test) and about 24 lines; no dependency, flag, layer, or stub.
 
 **The rule doing the work:** "If a proposed symbol, option, layer, or dependency cannot name a real caller that exists today, it does not ship."
 
@@ -231,7 +231,7 @@ The repo has a focused billing test module and a larger suite with two known-bro
 > | Command | Exit | Observed result |
 > | --- | --- | --- |
 > | `pytest tests/test_billing.py -q` | 0 | 9 passed |
-> | `pytest -q` | 1 | 212 passed, 2 failed, 1 skipped |
+> | `pytest -q` | 1 | 211 passed, 2 failed, 1 skipped |
 > | `pytest tests/test_reports.py -q` on a clean checkout of `main` | 1 | Same 2 failures |
 >
 > The two full-suite failures are pre-existing:
@@ -265,7 +265,7 @@ The repo has a focused billing test module and a larger suite with two known-bro
 
 ## Try the four skills
 
-Install them for your agent (swap `claude` for `codex`, `opencode`, `cursor`, or `gemini`):
+Commands below use the `keel` console script (`pip install .` from a clone); from a clone without installing, use `python -m keel` instead. Install the four skills for your agent (swap `claude` for `codex`, `opencode`, `cursor`, or `gemini`):
 
 ```bash
 keel install lazy-senior-dev root-cause-first minimal-diff test-before-claim --target claude

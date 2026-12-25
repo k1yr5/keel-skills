@@ -2,7 +2,7 @@
 
 Twelve questions people actually ask before installing keel-skills.
 
-Commands below use `keel`. From a clone without installing the package, run `python -m keel` from the repository root instead; it is the same CLI. Every command also accepts `--root DIR` if the pack lives somewhere else.
+Commands below use `keel`, which you get by running `pip install .` from a clone (Python 3.10 or newer, no runtime dependencies). From a clone without installing the package, run `python -m keel` from the repository root instead; it is the same CLI. Every command also accepts `--root DIR` before the subcommand if the pack lives somewhere else, or reads `KEEL_ROOT` from the environment.
 
 ---
 
@@ -66,7 +66,7 @@ It depends on how you deliver them.
 - The pack totals about **20.8k estimated tokens** across all canonical files, of which about **18.4k** is body text.
 - Individual skills range from about **840 to 1,180 estimated tokens** each.
 - Frontmatter overhead averages about **121 estimated tokens per skill** for Claude Code, Codex, OpenCode, and Gemini CLI, and about **59 per skill** for Cursor rules, where keel renders a smaller frontmatter block.
-- Metadata alone (name, description, trigger, tags) is what a discovery pass reads. A maximal 240-character description plus 320-character `when_to_use` costs roughly 160–200 estimated tokens before the body.
+- Metadata alone (name, description, trigger, tags) is what a discovery pass reads. A maximal 240-character description plus 320-character `when_to_use` costs roughly 160–200 estimated tokens before the body. `scripts/bench_prompts.py` reports 1,029 estimated tokens for name-plus-description metadata across the 20 skills, 1,057 for a median full skill, and 20,832 for all canonical files.
 
 **Exported bundles.** `keel export` flattens every core skill into one rules file. The checked-in `examples/AGENTS.md` is about 83 KB, or roughly **20.7k estimated tokens**, and a host that treats that file as always-on carries all of it on every request. That is fine for a capable context window, but it is not free. For a smaller bundle, copy only the skills you want into a separate pack directory and export that pack with `--root`.
 
@@ -210,7 +210,7 @@ keel --root ../my-team-skills lint --fix-index
 keel --root ../my-team-skills install review-api-errors --target codex
 ```
 
-Or set `KEEL_ROOT` to the pack path. The optional skills in `community-skills/` follow the same format; copy one into `skills/`, run `keel lint --fix-index`, and it becomes installable. Do not edit files that `keel install` wrote into `.claude/` or `.agents/`; edit the skill in the pack and reinstall.
+Or set `KEEL_ROOT` to the pack path. The 10 optional skills in `community-skills/` follow the same format but are deliberately excluded from `skills.json`, installs, and exports. To adopt one, read it, copy its directory into `skills/` (or into your own pack), run `keel lint --fix-index`, and review it; it becomes installable from that pack. If you install the pack as a wheel, also add the new skill's entry to `[tool.setuptools.data-files]` in `pyproject.toml`. Do not edit files that `keel install` wrote into `.claude/` or `.agents/`; edit the skill in the pack and reinstall.
 
 ---
 
@@ -219,7 +219,7 @@ Or set `KEEL_ROOT` to the pack path. The optional skills in `community-skills/` 
 `keel lint` validates the pack and exits non-zero if there are any errors. It checks:
 
 - **Layout:** `skills/` exists, is non-empty, and contains only skill directories with a `SKILL.md`; names are unique and match directories.
-- **Frontmatter:** the five required fields are present and no others; `name` is a 2–64 character slug; `description` is one line of 40–240 characters; `when_to_use` is one line of 20–320 characters; `tags` has 1–6 unique lowercase slugs; `version` is a quoted semantic version.
+- **Frontmatter:** the five required fields are present and no others; `name` is a 2–64 character slug; `description` is one line of 40–240 characters; `when_to_use` is one line of 20–320 characters; `tags` has 1–6 unique lowercase slugs; `version` is a semantic-version string (quote it to keep YAML from coercing it).
 - **Sections:** `## The Rule`, `## Procedure`, `## Anti-patterns`, `## Checklist`, and `## Example` all exist. Missing or duplicate sections are errors; out-of-order required sections and extra H2 sections are warnings.
 - **Content minimums:** `The Rule` is at least 40 characters; `Procedure` has at least 3 sequentially numbered steps; `Anti-patterns` has at least 3 `- ` bullets; `Checklist` has at least 4 `- [ ]` items; `Example` is at least 80 characters. Lines inside fenced code blocks are ignored for these counts.
 - **Token budget:** over 1,600 estimated tokens is an error; 1,201–1,600 is a warning. The estimate is `ceil(raw characters / 4)`.
@@ -261,7 +261,7 @@ A small shared `.claude/skills/` or `.agents/skills/` directory of 3–6 agreed 
 
 ## 11. Does it work offline? Does it send anything over the network?
 
-Yes, it works offline. Keel's CLI uses only the Python standard library and makes no network calls. There is no telemetry, no update check, no analytics, no background process, and no lifecycle hook.
+Yes, it works offline. Keel requires Python 3.10 or newer and uses only the Python standard library. The CLI makes no network calls. There is no telemetry, no update check, no analytics, no background process, and no lifecycle hook.
 
 - **Once you have the repository or package**, every command — `list`, `show`, `install`, `lint`, `stats`, `new`, `export`, `index` — runs locally with no network access.
 - **Getting the pack in the first place** requires network access or a copied directory, like any repository or Python package.
