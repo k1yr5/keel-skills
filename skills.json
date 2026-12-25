@@ -1,0 +1,308 @@
+{
+  "schema_version": 1,
+  "generator": "keel",
+  "count": 20,
+  "total_tokens": 20832,
+  "skills": [
+    {
+      "name": "api-contract-guard",
+      "description": "Treat public functions, HTTP routes, CLI flags, schemas, and wire formats as contracts: extend compatibly and never silently break callers. Load before changing any interface.",
+      "when_to_use": "Before changing an exported function signature, API response or status code, CLI flag or output, event schema, config key, file format, or shared database column.",
+      "tags": [
+        "api",
+        "compatibility",
+        "versioning",
+        "contracts"
+      ],
+      "version": "1.0.0",
+      "path": "skills/api-contract-guard/SKILL.md",
+      "tokens": 1045,
+      "description_chars": 175
+    },
+    {
+      "name": "code-review-checklist",
+      "description": "Review diffs for correctness, scope, security, tests, and maintainability with actionable, severity-ranked comments. Load when reviewing a pull request, self-reviewing before commit, or responding to review.",
+      "when_to_use": "Before requesting review on your own branch, while reviewing a teammate's pull request, or when resolving review comments and deciding whether a change is ready to approve.",
+      "tags": [
+        "code-review",
+        "pull-requests",
+        "quality",
+        "feedback"
+      ],
+      "version": "1.0.0",
+      "path": "skills/code-review-checklist/SKILL.md",
+      "tokens": 1073,
+      "description_chars": 207
+    },
+    {
+      "name": "commit-hygiene",
+      "description": "Make each commit one reviewable, reversible change with a clear why, passing tests, and no stray files. Load before staging or committing, or when splitting a messy working tree.",
+      "when_to_use": "Before staging or committing changes, when splitting a large working tree into commits, writing a commit message, or deciding whether generated and unrelated files belong in a commit.",
+      "tags": [
+        "git",
+        "commits",
+        "review",
+        "hygiene"
+      ],
+      "version": "1.0.0",
+      "path": "skills/commit-hygiene/SKILL.md",
+      "tokens": 1053,
+      "description_chars": 178
+    },
+    {
+      "name": "context-budget",
+      "description": "Spend the context window deliberately: load only what the task needs, write durable notes, and compact before quality drops. Load for long tasks, large repos, or multi-file changes.",
+      "when_to_use": "At the start of long or multi-file work, when exploring a large repository, when tool output is huge, or when the conversation is approaching auto-compaction.",
+      "tags": [
+        "context",
+        "tokens",
+        "long-tasks",
+        "notes"
+      ],
+      "version": "1.0.0",
+      "path": "skills/context-budget/SKILL.md",
+      "tokens": 1020,
+      "description_chars": 181
+    },
+    {
+      "name": "debugger-loop",
+      "description": "Run a disciplined debug loop: reproduce, narrow, hypothesize, instrument, verify, and prevent recurrence. Load when a failure is intermittent, complex, or resists a first glance.",
+      "when_to_use": "When a bug is intermittent, crosses layers or services, resists a quick look, or has already survived one failed fix attempt; also for concurrency, caching, and environment-specific failures.",
+      "tags": [
+        "debugging",
+        "methodology",
+        "experiments",
+        "verification"
+      ],
+      "version": "1.0.0",
+      "path": "skills/debugger-loop/SKILL.md",
+      "tokens": 1092,
+      "description_chars": 178
+    },
+    {
+      "name": "dependency-skeptic",
+      "description": "Question every new dependency: check what it replaces, its maintenance, security, license, and total cost before adding it. Load before adding, upgrading, or removing packages.",
+      "when_to_use": "Before adding a library, build tool, plugin, or GitHub Action; before a broad dependency upgrade; or when reviewing a lockfile diff with new transitive packages.",
+      "tags": [
+        "dependencies",
+        "supply-chain",
+        "security",
+        "maintenance"
+      ],
+      "version": "1.0.0",
+      "path": "skills/dependency-skeptic/SKILL.md",
+      "tokens": 1115,
+      "description_chars": 176
+    },
+    {
+      "name": "doc-writer",
+      "description": "Write docs a busy developer can use: task-oriented, accurate to the code, runnable examples, and honest about limits. Load when editing README, guides, API docs, docstrings, or changelogs.",
+      "when_to_use": "When writing or updating a README, quickstart, how-to guide, API reference, docstring, error message, changelog, or launch post that describes how software behaves.",
+      "tags": [
+        "docs",
+        "writing",
+        "readme",
+        "examples"
+      ],
+      "version": "1.0.0",
+      "path": "skills/doc-writer/SKILL.md",
+      "tokens": 1020,
+      "description_chars": 188
+    },
+    {
+      "name": "error-handling-real",
+      "description": "Handle only errors you can act on, at the boundary that can act on them, with specific types and preserved causes. Load when writing I/O, parsing, network, CLI, or validation code.",
+      "when_to_use": "When writing or reviewing code that reads files, calls networks, parses input, validates user data, touches the filesystem, or runs as a CLI or service boundary.",
+      "tags": [
+        "errors",
+        "exceptions",
+        "reliability",
+        "boundaries"
+      ],
+      "version": "1.0.0",
+      "path": "skills/error-handling-real/SKILL.md",
+      "tokens": 1084,
+      "description_chars": 180
+    },
+    {
+      "name": "lazy-senior-dev",
+      "description": "Apply YAGNI and delete-before-add discipline: ship the smallest change that solves today's problem. Load when a task invites new abstractions, config, or 'just in case' code.",
+      "when_to_use": "Before any feature, bug fix, or refactor where you might add files, layers, options, helpers, or dependencies that the request did not ask for.",
+      "tags": [
+        "yagni",
+        "minimalism",
+        "code-quality",
+        "over-engineering"
+      ],
+      "version": "1.0.0",
+      "path": "skills/lazy-senior-dev/SKILL.md",
+      "tokens": 842,
+      "description_chars": 174
+    },
+    {
+      "name": "migration-safe",
+      "description": "Make schema, data, config, and API migrations zero-downtime and reversible: expand, backfill, verify, switch, then contract. Load before writing database migrations, renames, backfills, or cutovers.",
+      "when_to_use": "Before changing a database schema, renaming or dropping columns, backfilling large tables, changing enum values or config formats, or cutting over between storage systems in production.",
+      "tags": [
+        "migrations",
+        "databases",
+        "zero-downtime",
+        "rollback"
+      ],
+      "version": "1.0.0",
+      "path": "skills/migration-safe/SKILL.md",
+      "tokens": 1181,
+      "description_chars": 198
+    },
+    {
+      "name": "minimal-diff",
+      "description": "Keep every diff scoped to one intent, with no drive-by renames, reformatting, or unrelated cleanups. Load before editing code, reviewing a branch, or preparing a pull request.",
+      "when_to_use": "Before the first edit on an existing codebase, when touching files with messy formatting, or whenever you notice adjacent problems that are tempting to fix in the same change.",
+      "tags": [
+        "diffs",
+        "scope",
+        "pull-requests",
+        "discipline"
+      ],
+      "version": "1.0.0",
+      "path": "skills/minimal-diff/SKILL.md",
+      "tokens": 907,
+      "description_chars": 175
+    },
+    {
+      "name": "no-unrequested-abstraction",
+      "description": "Resist premature abstraction: no interfaces, factories, layers, or generic frameworks until a second real use exists. Load when a design proposal adds indirection or 'reusable' machinery.",
+      "when_to_use": "When designing modules, adding extension points, reviewing a proposal with new interfaces or layers, or when you feel tempted to make code reusable before its second real caller exists.",
+      "tags": [
+        "abstraction",
+        "design",
+        "simplicity",
+        "yagni"
+      ],
+      "version": "1.0.0",
+      "path": "skills/no-unrequested-abstraction/SKILL.md",
+      "tokens": 1002,
+      "description_chars": 187
+    },
+    {
+      "name": "perf-profile-first",
+      "description": "Measure before optimizing: profile a real workload, fix the dominant cost, and re-measure to prove the gain. Load when code is slow, memory-heavy, or someone proposes a performance rewrite.",
+      "when_to_use": "When a user reports slowness or high memory use, before changing an algorithm or adding a cache, or when reviewing a pull request that claims a performance improvement.",
+      "tags": [
+        "performance",
+        "profiling",
+        "benchmarking",
+        "measurement"
+      ],
+      "version": "1.0.0",
+      "path": "skills/perf-profile-first/SKILL.md",
+      "tokens": 1061,
+      "description_chars": 189
+    },
+    {
+      "name": "plan-then-build",
+      "description": "Write a short, verifiable plan before editing multi-step work, then execute and update it as facts change. Load for features, refactors, migrations, or tasks over about 30 minutes.",
+      "when_to_use": "Before starting any task that touches multiple files, needs investigation first, involves a migration or refactor, or has more than one plausible implementation path.",
+      "tags": [
+        "planning",
+        "execution",
+        "features",
+        "process"
+      ],
+      "version": "1.0.0",
+      "path": "skills/plan-then-build/SKILL.md",
+      "tokens": 1063,
+      "description_chars": 180
+    },
+    {
+      "name": "read-before-write",
+      "description": "Read the real implementation, callers, and tests before editing any line. Load at the start of tasks touching existing or unfamiliar code so you never patch from filenames or memory.",
+      "when_to_use": "When modifying a repository you have not fully read in this session, adding behavior to an existing function, or changing a symbol whose name looks self-explanatory.",
+      "tags": [
+        "reading",
+        "codebase",
+        "discovery",
+        "discipline"
+      ],
+      "version": "1.0.0",
+      "path": "skills/read-before-write/SKILL.md",
+      "tokens": 993,
+      "description_chars": 182
+    },
+    {
+      "name": "refactor-without-breaking",
+      "description": "Change structure while preserving behavior: lock behavior with tests, move in small verified steps, and separate refactoring from feature work. Load before renaming, extracting, moving modules, or restructuring code.",
+      "when_to_use": "Before renaming symbols, extracting functions, moving modules, introducing parameter objects, or cleaning up code, especially when test coverage in the area is thin or the code is shared.",
+      "tags": [
+        "refactoring",
+        "tests",
+        "behavior",
+        "safety"
+      ],
+      "version": "1.0.0",
+      "path": "skills/refactor-without-breaking/SKILL.md",
+      "tokens": 1127,
+      "description_chars": 216
+    },
+    {
+      "name": "root-cause-first",
+      "description": "Trace every bug to a verified root cause before editing. Load when debugging a failure, flaky test, regression, or unexplained output so you fix the cause, not the symptom.",
+      "when_to_use": "When something is broken, throwing, returning wrong data, or failing intermittently, especially if a quick guard, retry, sleep, or try/except looks tempting.",
+      "tags": [
+        "debugging",
+        "root-cause",
+        "bugs",
+        "reliability"
+      ],
+      "version": "1.0.0",
+      "path": "skills/root-cause-first/SKILL.md",
+      "tokens": 947,
+      "description_chars": 172
+    },
+    {
+      "name": "security-review",
+      "description": "Review code for exploitable flaws before shipping: trust boundaries, injection, authz, secrets, and unsafe defaults. Load when touching auth, input parsing, file/network I/O, HTML, or dependencies.",
+      "when_to_use": "When changing authentication or authorization, request parsing, SQL or shell commands, HTML or Markdown rendering, file paths and uploads, outbound requests, webhooks, CI config, secrets handling, or dependencies.",
+      "tags": [
+        "security",
+        "review",
+        "auth",
+        "owasp"
+      ],
+      "version": "1.0.0",
+      "path": "skills/security-review/SKILL.md",
+      "tokens": 1134,
+      "description_chars": 197
+    },
+    {
+      "name": "ship-checklist",
+      "description": "Run the final pre-ship gate: scope verified, tests and lint green, docs updated, rollout and rollback ready, and monitoring named. Load right before opening a PR, merging, tagging, or deploying.",
+      "when_to_use": "Immediately before opening a pull request, merging to main, cutting a release, or deploying to production, and when deciding whether work is truly ready to hand off.",
+      "tags": [
+        "release",
+        "checklist",
+        "shipping",
+        "deployment"
+      ],
+      "version": "1.0.0",
+      "path": "skills/ship-checklist/SKILL.md",
+      "tokens": 1156,
+      "description_chars": 194
+    },
+    {
+      "name": "test-before-claim",
+      "description": "Never claim fixed, passing, or done without running the check that proves it and reporting exact output. Load before declaring work complete or summarizing verification.",
+      "when_to_use": "Before writing a final summary, saying tests pass, marking a task done, handing work to a reviewer, or claiming a bug is fixed.",
+      "tags": [
+        "verification",
+        "tests",
+        "honesty",
+        "reporting"
+      ],
+      "version": "1.0.0",
+      "path": "skills/test-before-claim/SKILL.md",
+      "tokens": 917,
+      "description_chars": 169
+    }
+  ]
+}

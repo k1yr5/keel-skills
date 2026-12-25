@@ -1,0 +1,84 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: tests (${{ matrix.os }}, Python ${{ matrix.python-version }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python-version: ["3.10", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Unit and CLI tests
+        run: python -m unittest discover -s tests -v
+      - name: Lint skills and skills.json
+        run: python -m keel lint
+      - name: Check skills.json freshness
+        run: python -m keel index --check
+      - name: Prompt budget bench
+        run: python scripts/bench_prompts.py --budget 24k --fail-over
+
+  examples:
+    name: examples and install smoke test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Verify checked-in exports match the CLI
+        run: |
+          tmp="$(mktemp -d)"
+          python -m keel export --target codex --output "$tmp/AGENTS.md"
+          python -m keel export --target claude --output "$tmp/CLAUDE.md"
+          python -m keel export --target gemini --output "$tmp/GEMINI.md"
+          python -m keel export --target cursor --output "$tmp/keel-skills.mdc"
+          python -m keel export --target opencode --output "$tmp/opencode-AGENTS.md"
+          diff -u examples/AGENTS.md "$tmp/AGENTS.md"
+          diff -u examples/CLAUDE.md "$tmp/CLAUDE.md"
+          diff -u examples/GEMINI.md "$tmp/GEMINI.md"
+          diff -u examples/cursor/keel-skills.mdc "$tmp/keel-skills.mdc"
+          diff -u examples/opencode/AGENTS.md "$tmp/opencode-AGENTS.md"
+      - name: Smoke-test every install target
+        run: |
+          tmp="$(mktemp -d)"
+          for target in claude codex opencode cursor gemini; do
+            python -m keel install all --target "$target" --dest "$tmp/$target"
+          done
+          python -m keel install all --target path --path "$tmp/custom"
+          test -f "$tmp/claude/.claude/skills/lazy-senior-dev/SKILL.md"
+          test -f "$tmp/codex/.agents/skills/lazy-senior-dev/SKILL.md"
+          test -f "$tmp/opencode/.opencode/skills/lazy-senior-dev/SKILL.md"
+          test -f "$tmp/cursor/.cursor/rules/lazy-senior-dev.mdc"
+          test -f "$tmp/gemini/.gemini/skills/lazy-senior-dev/SKILL.md"
+          test -f "$tmp/custom/lazy-senior-dev/SKILL.md"
+
+  package:
+    name: build wheel and run console script
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install package and run keel outside the repo
+        run: |
+          python -m pip install .
+          cd "$(mktemp -d)"
+          keel --version
+          keel index --check
+          keel install lazy-senior-dev --target claude --dest .
+          test -f .claude/skills/lazy-senior-dev/SKILL.md

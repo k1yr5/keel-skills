@@ -1,0 +1,126 @@
+name: Skill proposal
+description: Propose a new additive community skill, a major rewrite of one, or promotion of a community skill into the core pack.
+title: "[Skill]: "
+labels: ["skill-proposal", "community"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Keel skills are short, opinionated operating procedures for coding agents. A proposal succeeds when it names a failure mode agents actually commit, states one observable rule, and shows the replacement for each banned practice.
+
+        Read [community-skills/README.md](../../community-skills/README.md) for the format requirements and [docs/WRITING_SKILLS.md](../../docs/WRITING_SKILLS.md) for how skills are written and tested. Open this issue before writing a pull request so scope and overlap are settled first.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Proposal type
+      options:
+        - New community skill
+        - Major rewrite of an existing community skill
+        - Promote a community skill into the core skills/ pack
+    validations:
+      required: true
+  - type: input
+    id: skill-name
+    attributes:
+      label: Skill name
+      description: Lowercase slug with single hyphens, 2 to 64 characters. For a new skill it must match the directory name under community-skills/.
+      placeholder: e.g. sql-migration-safety
+    validations:
+      required: true
+  - type: input
+    id: existing
+    attributes:
+      label: Overlap with existing skills
+      description: Name any core or community skill it overlaps with, or write "none". Then explain why the pack needs this skill as well.
+      placeholder: none
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Failure mode this prevents
+      description: What do coding agents get wrong today? Give a concrete example from a real diff, log, incident, or review. Redact private code.
+    validations:
+      required: true
+  - type: textarea
+    id: rule
+    attributes:
+      label: Draft rule (The Rule)
+      description: One non-negotiable, observable rule in two or three sentences. A reviewer must be able to tell from a diff or command output whether it was violated.
+    validations:
+      required: true
+  - type: textarea
+    id: triggers
+    attributes:
+      label: When should an agent load it?
+      description: Concrete task types, file patterns, commands, or risk signals for the when_to_use field.
+    validations:
+      required: true
+  - type: textarea
+    id: procedure
+    attributes:
+      label: Draft procedure
+      description: The numbered steps an agent should follow, in order, ending with how to verify and report the result.
+      placeholder: |
+        1. ...
+        2. ...
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: anti-patterns
+    attributes:
+      label: Anti-patterns to ban
+      description: At least three specific, observable behaviors, each paired with the replacement the skill should demand.
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: Example
+      description: A short bad-versus-good code or workflow sample (about 10 to 25 lines) that fits the Example section.
+      render: markdown
+    validations:
+      required: true
+  - type: input
+    id: tags
+    attributes:
+      label: Proposed tags
+      description: One to six lowercase hyphenated tags, comma-separated.
+      placeholder: e.g. database, migrations, safety
+    validations:
+      required: true
+  - type: dropdown
+    id: targets
+    attributes:
+      label: Agents you have tried it with
+      options:
+        - Claude Code
+        - Codex
+        - OpenCode
+        - Cursor
+        - Gemini CLI
+        - More than one of the above
+        - None yet
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence it changes behavior
+      description: Describe a prompt or task where the skill changed the agent's output, or how you plan to test it. Optional for proposals, expected for promotion to the core pack.
+    validations:
+      required: false
+  - type: checkboxes
+    id: confirmations
+    attributes:
+      label: Confirmations
+      options:
+        - label: The skill is additive, generic engineering guidance, and not specific to one private codebase.
+          required: true
+        - label: The skill contains no hidden instructions, encoded payloads, invisible Unicode, or requests to read secrets, exfiltrate data, contact external URLs, or run unreviewed remote code.
+          required: true
+        - label: I can write the SKILL.md and open the pull request, or I am asking a maintainer to.
+          required: true
+        - label: I agree to follow the Code of Conduct.
+          required: true

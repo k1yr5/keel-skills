@@ -1,0 +1,70 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "keel-skills"
+version = "0.1.0"
+description = "Tested guardrail skills for coding agents, plus a zero-dependency installer, linter, scorer, and prompt-budget bench."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "Keel Skills contributors" }]
+keywords = [
+  "ai-agents",
+  "agent-skills",
+  "claude-code",
+  "codex",
+  "opencode",
+  "cursor",
+  "gemini-cli",
+  "coding-agents",
+  "prompt-engineering",
+]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: MIT License",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Software Development :: Quality Assurance",
+]
+dependencies = []
+
+[project.scripts]
+keel = "keel.cli:main"
+
+[tool.setuptools]
+packages = ["keel"]
+
+# The CLI can run from a source checkout or from an installed wheel. These data
+# files put the skill pack at <prefix>/share/keel-skills so `keel list` and
+# `keel install` work outside the repo. Keep this table in sync when adding a
+# skill (CONTRIBUTING.md lists it as a checklist item).
+[tool.setuptools.data-files]
+"share/keel-skills" = ["skills.json", "README.md", "LICENSE"]
+"share/keel-skills/skills/api-contract-guard" = ["skills/api-contract-guard/SKILL.md"]
+"share/keel-skills/skills/code-review-checklist" = ["skills/code-review-checklist/SKILL.md"]
+"share/keel-skills/skills/commit-hygiene" = ["skills/commit-hygiene/SKILL.md"]
+"share/keel-skills/skills/context-budget" = ["skills/context-budget/SKILL.md"]
+"share/keel-skills/skills/debugger-loop" = ["skills/debugger-loop/SKILL.md"]
+"share/keel-skills/skills/dependency-skeptic" = ["skills/dependency-skeptic/SKILL.md"]
+"share/keel-skills/skills/doc-writer" = ["skills/doc-writer/SKILL.md"]
+"share/keel-skills/skills/error-handling-real" = ["skills/error-handling-real/SKILL.md"]
+"share/keel-skills/skills/lazy-senior-dev" = ["skills/lazy-senior-dev/SKILL.md"]
+"share/keel-skills/skills/migration-safe" = ["skills/migration-safe/SKILL.md"]
+"share/keel-skills/skills/minimal-diff" = ["skills/minimal-diff/SKILL.md"]
+"share/keel-skills/skills/no-unrequested-abstraction" = ["skills/no-unrequested-abstraction/SKILL.md"]
+"share/keel-skills/skills/perf-profile-first" = ["skills/perf-profile-first/SKILL.md"]
+"share/keel-skills/skills/plan-then-build" = ["skills/plan-then-build/SKILL.md"]
+"share/keel-skills/skills/read-before-write" = ["skills/read-before-write/SKILL.md"]
+"share/keel-skills/skills/refactor-without-breaking" = ["skills/refactor-without-breaking/SKILL.md"]
+"share/keel-skills/skills/root-cause-first" = ["skills/root-cause-first/SKILL.md"]
+"share/keel-skills/skills/security-review" = ["skills/security-review/SKILL.md"]
+"share/keel-skills/skills/ship-checklist" = ["skills/ship-checklist/SKILL.md"]
+"share/keel-skills/skills/test-before-claim" = ["skills/test-before-claim/SKILL.md"]

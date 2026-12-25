@@ -1,0 +1,119 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="320" viewBox="0 0 1280 320" role="img" aria-labelledby="banner-title banner-desc">
+  <title id="banner-title">keel-skills — Skills that stop your agent from writing slop.</title>
+  <desc id="banner-desc">Dark banner with a geometric keel mark, the wordmark keel-skills, the tagline Skills that stop your agent from writing slop., and a small terminal showing keel lint, keel stats, and keel export.</desc>
+
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1280" y2="320" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#04080E"/>
+      <stop offset="0.55" stop-color="#07131E"/>
+      <stop offset="1" stop-color="#050B12"/>
+    </linearGradient>
+    <radialGradient id="halo" cx="1040" cy="22" r="480" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#14B8A6" stop-opacity="0.20"/>
+      <stop offset="0.5" stop-color="#14B8A6" stop-opacity="0.06"/>
+      <stop offset="1" stop-color="#14B8A6" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="tileGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#173149"/>
+      <stop offset="1" stop-color="#0A1521"/>
+    </linearGradient>
+    <linearGradient id="tealGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#7AF5E2"/>
+      <stop offset="1" stop-color="#14B8A6"/>
+    </linearGradient>
+    <linearGradient id="coralGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FF8F70"/>
+      <stop offset="1" stop-color="#FF5C4D"/>
+    </linearGradient>
+    <linearGradient id="cardGrad" x1="924" y1="76" x2="1216" y2="252" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#0C1A28"/>
+      <stop offset="1" stop-color="#07101A"/>
+    </linearGradient>
+    <linearGradient id="edgeBar" x1="0" y1="0" x2="1280" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#5EEAD4"/>
+      <stop offset="0.28" stop-color="#1C7C78"/>
+      <stop offset="0.56" stop-color="#0E1D29"/>
+      <stop offset="0.86" stop-color="#0E1D29"/>
+      <stop offset="1" stop-color="#FF6B5A"/>
+    </linearGradient>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#8FB3C9" stroke-opacity="0.07" stroke-width="1"/>
+    </pattern>
+  </defs>
+
+  <!-- Background -->
+  <rect width="1280" height="320" fill="url(#bg)"/>
+  <rect width="1280" height="320" fill="url(#grid)"/>
+  <rect width="1280" height="320" fill="url(#halo)"/>
+
+  <!-- Sharp corner and diagonal accents -->
+  <polygon points="1240,0 1280,0 1280,40" fill="url(#coralGrad)"/>
+  <line x1="1088" y1="0" x2="1280" y2="192" stroke="#1B3448" stroke-width="1" opacity="0.6"/>
+  <line x1="1132" y1="0" x2="1280" y2="148" stroke="#1B3448" stroke-width="1" opacity="0.6"/>
+  <line x1="1176" y1="0" x2="1280" y2="104" stroke="#FF6B5A" stroke-width="1.5" opacity="0.35"/>
+  <line x1="892" y1="72" x2="892" y2="256" stroke="#1E3649" stroke-width="1" stroke-dasharray="2 7"/>
+
+  <!-- Keel mark -->
+  <g transform="translate(64 92) scale(1.0666667)">
+    <polygon points="14,0 106,0 120,14 120,106 106,120 14,120 0,106 0,14" fill="url(#tileGrad)" stroke="#2B475C" stroke-width="1.6" stroke-linejoin="miter"/>
+    <polygon points="106,0 120,0 120,14" fill="url(#coralGrad)"/>
+    <path d="M24 109 H46 M53 109 H75 M82 109 H100" fill="none" stroke="#FF6B5A" stroke-width="2.6" stroke-linecap="square" opacity="0.9"/>
+    <rect x="27" y="18" width="14" height="72" fill="#F4F8FB"/>
+    <polygon points="41,49 76,18 97,18 54,61" fill="#F4F8FB"/>
+    <polygon points="41,55 97,100 76,100 41,67" fill="url(#tealGrad)"/>
+  </g>
+
+  <!-- Eyebrow -->
+  <text x="224" y="64" font-family="'Cascadia Code', 'JetBrains Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', monospace" font-size="12.5" font-weight="600" letter-spacing="2.6">
+    <tspan fill="#5EEAD4">AGENT SKILLS</tspan>
+    <tspan fill="#FF6B5A"> / </tspan>
+    <tspan fill="#8EA5BA">ZERO-DEPENDENCY CLI</tspan>
+  </text>
+
+  <!-- Wordmark -->
+  <text x="220" y="169" font-family="'Segoe UI', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="92" font-weight="800" letter-spacing="-2.5">
+    <tspan fill="#F4F8FB">keel</tspan><tspan fill="#5EEAD4">-skills</tspan>
+  </text>
+
+  <!-- Tagline -->
+  <text x="224" y="217" font-family="'Segoe UI', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="27" font-weight="500" letter-spacing="0.1" fill="#B9C9D8">Skills that stop your agent from writing slop.</text>
+
+  <!-- Feature chips -->
+  <g font-family="'Cascadia Code', 'JetBrains Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="600" letter-spacing="1.2" text-anchor="middle">
+    <polygon points="224,252 326,252 334,260 334,286 224,286" fill="#0D2B2A" stroke="#2E8F86" stroke-width="1"/>
+    <text x="279" y="274" fill="#86F4E4">20+ SKILLS</text>
+
+    <polygon points="342,252 466,252 474,260 474,286 342,286" fill="#0A1621" stroke="#253C4F" stroke-width="1"/>
+    <text x="408" y="274" fill="#C4D5E3">PYTHON STDLIB</text>
+
+    <polygon points="482,252 578,252 586,260 586,286 482,286" fill="#0A1621" stroke="#253C4F" stroke-width="1"/>
+    <text x="534" y="274" fill="#C4D5E3">6 TARGETS</text>
+
+    <polygon points="594,252 710,252 718,260 718,286 594,286" fill="#0A1621" stroke="#253C4F" stroke-width="1"/>
+    <text x="656" y="274" fill="#C4D5E3">LINT + STATS</text>
+
+    <polygon points="726,252 782,252 790,260 790,286 726,286" fill="#0A1621" stroke="#253C4F" stroke-width="1"/>
+    <text x="758" y="274" fill="#C4D5E3">MIT</text>
+  </g>
+
+  <!-- Terminal card -->
+  <polygon points="931,84 1205,84 1223,102 1223,260 949,260 931,242" fill="#02060B" opacity="0.7"/>
+  <polygon points="924,76 1198,76 1216,94 1216,252 942,252 924,234" fill="url(#cardGrad)" stroke="#294459" stroke-width="1.3" stroke-linejoin="miter"/>
+  <line x1="924" y1="111" x2="1216" y2="111" stroke="#1D3448" stroke-width="1"/>
+  <text x="944" y="99" font-family="'Cascadia Code', 'JetBrains Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', monospace" font-size="11.5" font-weight="600" letter-spacing="1.4" fill="#7F99AF">keel / quickstart</text>
+  <rect x="1176" y="92.5" width="5" height="5" fill="#FF6B5A"/>
+  <rect x="1188" y="92.5" width="5" height="5" fill="#F2B84B"/>
+  <rect x="1200" y="92.5" width="5" height="5" fill="#5EEAD4"/>
+
+  <g font-family="'Cascadia Code', 'JetBrains Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', monospace" font-size="13">
+    <text x="944" y="137"><tspan fill="#5EEAD4">$</tspan><tspan dx="8" fill="#F2F7FB">keel lint</tspan></text>
+    <text x="944" y="158"><tspan fill="#5EEAD4">ok</tspan><tspan dx="10" fill="#9DB2C4">0 errors · index in sync</tspan></text>
+    <text x="944" y="186"><tspan fill="#5EEAD4">$</tspan><tspan dx="8" fill="#F2F7FB">keel stats</tspan></text>
+    <text x="944" y="207" fill="#9DB2C4">est. tokens per skill &amp; target</text>
+  </g>
+  <line x1="944" y1="220" x2="1198" y2="220" stroke="#1B3144" stroke-width="1"/>
+  <text x="944" y="237" font-family="'Cascadia Code', 'JetBrains Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="600" letter-spacing="1.5" fill="#6F8AA1">6 TARGETS · 0 DEPENDENCIES</text>
+
+  <!-- Edge bar -->
+  <rect y="316" width="1280" height="4" fill="url(#edgeBar)"/>
+</svg>

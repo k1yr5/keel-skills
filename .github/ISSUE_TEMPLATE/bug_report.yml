@@ -1,0 +1,119 @@
+name: Bug report
+description: Report a broken skill, a keel CLI defect, an install or export problem, or a documentation error.
+title: "[Bug]: "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping improve keel-skills. Please fill in as much of the form as you can, and redact secrets, tokens, and private code before submitting.
+
+        **Do not report security vulnerabilities here.** For anything involving a malicious skill, prompt injection, secret leakage, or a CLI path or write issue, follow [SECURITY.md](../../SECURITY.md) and report it privately instead.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      description: Which part of the project is affected?
+      options:
+        - keel CLI (list, show, install, lint, stats, new, export, index)
+        - Core skill in skills/
+        - Community skill in community-skills/
+        - Installer or exported bundle (CLAUDE.md, AGENTS.md, GEMINI.md, .mdc)
+        - Documentation, README, or skills.json
+        - CI, packaging, or tests
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: skill-name
+    attributes:
+      label: Skill name
+      description: If a specific skill is involved, enter its slug (for example, sql-migration-safety). Leave empty otherwise.
+      placeholder: skill-slug
+    validations:
+      required: false
+  - type: dropdown
+    id: agent
+    attributes:
+      label: Agent or target
+      description: Where did you install, export, or use the skill?
+      options:
+        - Claude Code
+        - Codex
+        - OpenCode
+        - Cursor
+        - Gemini CLI
+        - Custom path (--target path)
+        - Not agent-specific (CLI, lint, or index only)
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: keel-skills version
+      description: Output of `keel --version` (or `python -m keel --version`).
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: Operating system, Python version (`python --version`), and shell.
+      placeholder: "Windows 11, Python 3.12.10, PowerShell 7"
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Describe the actual behavior. Include the exact command or agent prompt and the output you saw.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect to happen?
+      description: Describe the behavior you expected, and why.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: Minimal steps, commands, or prompt that trigger the problem.
+      placeholder: |
+        1. Run `python -m keel lint`
+        2. ...
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics
+      description: Paste the output of `keel lint` (or `python -m keel lint --json`) and any traceback. Redact private data.
+      render: text
+    validations:
+      required: false
+  - type: textarea
+    id: skill-excerpt
+    attributes:
+      label: Relevant skill or output excerpt
+      description: For skill behavior bugs or export mismatches, paste the smallest excerpt of SKILL.md or the generated file that shows the problem.
+      render: markdown
+    validations:
+      required: false
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I searched existing issues and did not find a duplicate.
+          required: true
+        - label: I removed secrets, tokens, and private data from everything pasted above.
+          required: true
+        - label: This report is not a security vulnerability (those go through SECURITY.md, not public issues).
+          required: true

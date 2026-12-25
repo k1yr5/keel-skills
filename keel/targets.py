@@ -1,0 +1,256 @@
+"""Agent targets, skill adaptation, and single-file bundle export."""
+
+from __future__ import annotations
+
+import json
+import re
+from dataclasses import dataclass
+from typing import Iterable, Sequence
+
+from . import __version__
+from .catalog import KeelError, Skill
+
+
+@dataclass(frozen=True)
+class Target:
+    name: str
+    label: str
+    kind: str  # "skill", "cursor", or "path"
+    directory: str | None  # relative to the destination root; None for --path
+    layout: str
+    export_filename: str
+    export_path_hint: str
+    preamble: str
+
+
+TARGETS: dict[str, Target] = {
+    "claude": Target(
+        name="claude",
+        label="Claude Code",
+        kind="skill",
+        directory=".claude/skills",
+        layout=".claude/skills/<name>/SKILL.md",
+        export_filename="CLAUDE.md",
+        export_path_hint="CLAUDE.md",
+        preamble=(
+            "Place this file at your project root as `CLAUDE.md` (or merge it into an "
+            "existing `CLAUDE.md`)."
+        ),
+    ),
+    "codex": Target(
+        name="codex",
+        label="Codex",
+        kind="skill",
+        directory=".agents/skills",
+        layout=".agents/skills/<name>/SKILL.md",
+        export_filename="AGENTS.md",
+        export_path_hint="AGENTS.md",
+        preamble=(
+            "Place this file at your project root as `AGENTS.md` (or merge it into an "
+            "existing `AGENTS.md`)."
+        ),
+    ),
+    "opencode": Target(
+        name="opencode",
+        label="OpenCode",
+        kind="skill",
+        directory=".opencode/skills",
+        layout=".opencode/skills/<name>/SKILL.md",
+        export_filename="AGENTS.md",
+        export_path_hint="AGENTS.md",
+        preamble=(
+            "Place this file at your project root as `AGENTS.md` (or merge it into an "
+            "existing `AGENTS.md`)."
+        ),
+    ),
+    "cursor": Target(
+        name="cursor",
+        label="Cursor",
+        kind="cursor",
+        directory=".cursor/rules",
+        layout=".cursor/rules/<name>.mdc",
+        export_filename="keel-skills.mdc",
+        export_path_hint=".cursor/rules/keel-skills.mdc",
+        preamble=(
+            "Save this rule as `.cursor/rules/keel-skills.mdc` (or merge it into an "
+            "existing project rule). It ships with `alwaysApply: false`; set that to "
+            "`true` only if every request should carry the whole bundle."
+        ),
+    ),
+    "gemini": Target(
+        name="gemini",
+        label="Gemini CLI",
+        kind="skill",
+        directory=".gemini/skills",
+        layout=".gemini/skills/<name>/SKILL.md",
+        export_filename="GEMINI.md",
+        export_path_hint="GEMINI.md",
+        preamble=(
+            "Place this file at your project root as `GEMINI.md` (or merge it into an "
+            "existing `GEMINI.md`)."
+        ),
+    ),
+    "path": Target(
+        name="path",
+        label="Custom path",
+        kind="path",
+        directory=None,
+        layout="<path>/<name>/SKILL.md",
+        export_filename="AGENTS.md",
+        export_path_hint="AGENTS.md",
+        preamble=(
+            "Generic bundle: save it as `AGENTS.md` or paste it into your agent's "
+            "project instructions."
+        ),
+    ),
+}
+
+TARGET_NAMES: tuple[str, ...] = tuple(TARGETS.keys())
+
+
+def normalize_text(text: str) -> str:
+    """Normalize newlines and guarantee exactly one trailing newline."""
+
+    normalized = text.replace("\r\n", "\n").replace("\r", "\n")
+    return normalized.rstrip("\n") + "\n"
+
+
+def get_target(name: str) -> Target:
+    try:
+        return TARGETS[name]
+    except KeyError as exc:
+        raise KeelError(
+            f"unknown target {name!r}; choose one of: {', '.join(TARGET_NAMES)}"
+        ) from exc
+
+
+def _cursor_frontmatter(description: str, always_apply: bool = False) -> str:
+    quoted = json.dumps(description.replace("\n", " ").strip(), ensure_ascii=True)
+    flag = "true" if always_apply else "false"
+    return f"---\ndescription: {quoted}\nglobs:\nalwaysApply: {flag}\n---\n\n"
+
+
+def render_skill(skill: Skill, target_name: str) -> str:
+    """Render one skill for a target.
+
+    Claude Code, Codex, OpenCode, and Gemini CLI all consume the open Agent
+    Skills layout (``<skills dir>/<name>/SKILL.md``), so the canonical file is
+    installed verbatim. Cursor uses ``.mdc`` project rules, so the metadata is
+    adapted to Cursor's frontmatter while the skill body stays intact.
+    """
+
+    target = get_target(target_name)
+    if target.kind == "cursor":
+        body = normalize_text(skill.body.strip("\n"))
+        return _cursor_frontmatter(skill.description) + body
+    return normalize_text(skill.raw)
+
+
+_ATX_RE = re.compile(r"^(#{1,6})(\s+.*)$")
+
+
+def _transform_body(body: str) -> str:
+    """Drop the body's H1 title and demote remaining headings by one level."""
+
+    lines = body.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    out: list[str] = []
+    fence: tuple[str, int] | None = None
+    removed_title = False
+    for line in lines:
+        stripped = line.lstrip()
+        marker: tuple[str, int] | None = None
+        if stripped.startswith("```") or stripped.startswith("~~~"):
+            char = stripped[0]
+            length = len(stripped) - len(stripped.lstrip(char))
+            marker = (char, length)
+        if marker is not None:
+            if fence is None:
+                fence = marker
+            elif marker[0] == fence[0] and marker[1] >= fence[1]:
+                if stripped[marker[1] :].strip() == "":
+                    fence = None
+            out.append(line)
+            continue
+        if fence is None:
+            if not removed_title and not line.startswith(" ") and line.startswith("# "):
+                removed_title = True
+                continue
+            match = _ATX_RE.match(line)
+            if match:
+                hashes = match.group(1)
+                if len(hashes) < 6:
+                    line = "#" + hashes + match.group(2)
+        out.append(line)
+    return "\n".join(out).strip("\n")
+
+
+def render_export(skills: Sequence[Skill] | Iterable[Skill], target_name: str) -> str:
+    """Render every skill into one bundled instruction file for ``target``."""
+
+    target = get_target(target_name)
+    ordered = sorted(list(skills), key=lambda skill: skill.name)
+    count = len(ordered)
+
+    if target.kind == "cursor":
+        description = (
+            f"Bundled Keel engineering guardrails ({count} skills) that stop coding "
+            "agents from writing slop. Apply the relevant skill before editing."
+        )
+        parts: list[str] = [_cursor_frontmatter(description, always_apply=False)]
+    else:
+        parts = []
+
+    parts.append(
+        f"<!-- keel-skills:begin target={target.name} version={__version__} skills={count} -->"
+    )
+    parts.append(f"# Keel Skills: bundled rules for {target.label}")
+    parts.append("")
+    parts.append(target.preamble)
+    parts.append("")
+    parts.append("How to apply this bundle:")
+    parts.append("")
+    parts.append(
+        "- Load a skill's full procedure when its trigger matches the task; skip rules "
+        "that do not apply."
+    )
+    parts.append(
+        "- If a rule conflicts with an explicit user instruction, follow the user and "
+        "say which rule you set aside."
+    )
+    parts.append(
+        "- Rules raise the floor, not the ceiling: keep judgment, and state what you verified."
+    )
+
+    for skill in ordered:
+        parts.append("")
+        parts.append(f"## {skill.name}")
+        parts.append("")
+        meta = f"> {skill.description} Use when: {skill.when_to_use}"
+        facts: list[str] = [f"v{skill.version}"]
+        if skill.tags:
+            facts.append("tags: " + ", ".join(skill.tags))
+        parts.append(meta + f" ({'; '.join(facts)})")
+        parts.append("")
+        parts.append(_transform_body(skill.body))
+
+    parts.append("")
+    parts.append("<!-- keel-skills:end -->")
+    # Normalize blank-line runs to keep the bundle compact.
+    text = "\n".join(parts)
+    text = re.sub(r"\n{3,}", "\n\n", text)
+    if target.kind == "cursor":
+        # The regex above must not disturb the frontmatter separator, and the
+        # frontmatter already carries its own trailing blank line.
+        return normalize_text(text)
+    return normalize_text(text)
+
+
+__all__ = [
+    "TARGET_NAMES",
+    "TARGETS",
+    "Target",
+    "get_target",
+    "normalize_text",
+    "render_export",
+    "render_skill",
+]
