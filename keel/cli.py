@@ -64,6 +64,9 @@ def build_parser() -> argparse.ArgumentParser:
     # show
     p_show = sub.add_parser("show", help="Print one skill's SKILL.md")
     p_show.add_argument("skill", metavar="SKILL", help="Skill name")
+    p_show.add_argument(
+        "--json", action="store_true", help="Emit metadata and content as JSON"
+    )
     p_show.set_defaults(func=cmd_show)
 
     # install
@@ -215,7 +218,21 @@ def cmd_show(args: argparse.Namespace) -> int:
     root = _resolve_root(args)
     catalog = load_catalog(root)
     skill = skill_by_name(catalog, args.skill)
-    sys.stdout.write(render_skill(skill, "claude"))
+    content = render_skill(skill, "claude")
+    if args.json:
+        payload = {
+            "name": skill.name,
+            "version": skill.version,
+            "description": skill.description,
+            "when_to_use": skill.when_to_use,
+            "tags": skill.tags,
+            "tokens": skill.tokens,
+            "path": skill.rel_path,
+            "content": content,
+        }
+        print(json.dumps(payload, indent=2))
+        return 0
+    sys.stdout.write(content)
     return 0
 
 

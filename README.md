@@ -124,6 +124,7 @@ keel install all --target cursor --dest ../your-project
 python -m keel list
 python -m keel list --tag debugging
 python -m keel show root-cause-first
+python -m keel show root-cause-first --json
 
 # 2. Install for your agent (project-local, full pack)
 python -m keel install all --target claude   --dest ../app

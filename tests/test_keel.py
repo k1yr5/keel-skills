@@ -702,6 +702,39 @@ class CliAndStatsTests(unittest.TestCase):
         self.assertIn("Did you mean", err)
         self.assertIn("lazy-senior-dev", err)
 
+    def test_show_json_emits_metadata_and_content(self) -> None:
+        raw = (REPO_ROOT / "skills" / "lazy-senior-dev" / "SKILL.md").read_text(
+            encoding="utf-8"
+        )
+        code, out, err = run_cli(
+            ["--root", REPO_ROOT, "show", "lazy-senior-dev", "--json"]
+        )
+        self.assertEqual(code, 0, err)
+        payload = json.loads(out)
+        self.assertEqual(
+            set(payload),
+            {
+                "name",
+                "version",
+                "description",
+                "when_to_use",
+                "tags",
+                "tokens",
+                "path",
+                "content",
+            },
+        )
+        self.assertEqual(payload["name"], "lazy-senior-dev")
+        self.assertEqual(payload["path"], "skills/lazy-senior-dev/SKILL.md")
+        self.assertEqual(payload["content"], raw)
+
+        code, out, err = run_cli(
+            ["--root", REPO_ROOT, "show", "lazy-senior", "--json"]
+        )
+        self.assertEqual(code, 1)
+        self.assertEqual(out, "")
+        self.assertIn("unknown skill", err)
+
     def test_stats_core_and_cli(self) -> None:
         stats = compute_stats(REPO_ROOT)
         self.assertEqual(stats.count, 20)
