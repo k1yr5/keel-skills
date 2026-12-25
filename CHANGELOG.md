@@ -9,6 +9,14 @@ A release versions the pack, the `keel` CLI, and `skills.json` together. Each
 skill also carries its own `version` in frontmatter, bumped when that skill's
 rule, procedure, or examples change.
 
+## [Unreleased]
+
+### Added
+
+- `keel show <skill> --json` prints one skill as a JSON object: the same fields
+  as `keel list --json` (`name`, `version`, `description`, `when_to_use`,
+  `tags`, `tokens`, `path`) plus `content`, the rendered SKILL.md text.
+
 ## [0.1.0] - 2026-12-25
 
 First public release: a curated pack of guardrail skills for coding agents, a
