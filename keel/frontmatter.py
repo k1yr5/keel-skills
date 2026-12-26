@@ -4,7 +4,8 @@ The parser intentionally supports the frontmatter subset used by Keel skills:
 
 * ``key: scalar`` (plain, single-quoted, or double-quoted)
 * inline lists: ``tags: [a, b]``
-* block lists::
+* block lists (items indented under the key, or at column 0 as YAML's
+  indentless sequences)::
 
     tags:
       - a
@@ -397,18 +398,17 @@ def parse_frontmatter(text: str) -> tuple[dict[str, Any], str]:
 
         cleaned = _strip_inline_comment(rest) if rest else ""
         if cleaned == "":
-            # Peek ahead for an indented block list, skipping blank lines and
-            # comments that sit between ``key:`` and the first item.
+            # Peek ahead for a block list, skipping blank lines and comments
+            # that sit between ``key:`` and the first item. Items may be
+            # indented or start at column 0: YAML allows an "indentless"
+            # sequence directly under its key, and tools such as PyYAML emit
+            # that form by default.
             j = i + 1
             while j < n and (
                 fm_lines[j].strip() == "" or fm_lines[j].strip().startswith("#")
             ):
                 j += 1
-            if (
-                j < n
-                and fm_lines[j][0] == " "
-                and fm_lines[j].lstrip(" ").startswith("- ")
-            ):
+            if j < n and fm_lines[j].lstrip(" ").startswith("- "):
                 items: list[Any] = []
                 base_indent = len(fm_lines[j]) - len(fm_lines[j].lstrip(" "))
                 i = j

@@ -1358,6 +1358,23 @@ class FrontmatterRobustnessRegressionTests(unittest.TestCase):
         self.assertEqual(data["tags"], ["a", "b"])
         self.assertEqual(data["version"], "1.0.0")
 
+    def test_indentless_block_list_items_parse(self) -> None:
+        data, body = parse_frontmatter(
+            "---\ntags:\n- alpha\n- beta\nversion: 1.0.0\n---\nbody\n"
+        )
+        self.assertEqual(data["tags"], ["alpha", "beta"])
+        self.assertEqual(data["version"], "1.0.0")
+        self.assertEqual(body, "body\n")
+        data, _ = parse_frontmatter(
+            "---\ntags:\n# comment between\n- \"a # b\"\n- c # inline\nsteps:\n- 1\n- 2\n---\n"
+        )
+        self.assertEqual(data["tags"], ["a # b", "c"])
+        self.assertEqual(data["steps"], [1, 2])
+        data, _ = parse_frontmatter("---\ntags:\n  - a\n  - b\n---\n")
+        self.assertEqual(data["tags"], ["a", "b"])
+        with self.assertRaisesRegex(FrontmatterError, "nested list items"):
+            parse_frontmatter("---\ntags:\n- a\n  - b\n---\n")
+
 
 class CliRobustnessRegressionTests(unittest.TestCase):
     """P1/P2 CLI, encoding, KEEL_ROOT, bench, and scaffold regressions."""

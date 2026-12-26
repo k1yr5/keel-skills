@@ -13,6 +13,9 @@ rule, procedure, or examples change.
 
 ### Fixed
 
+- Frontmatter block lists whose items sit at column 0 (`tags:` followed by
+  `- a` on the next line, the form PyYAML writes by default) now parse. They
+  used to fail with `expected 'key: value', got '- a'`.
 - Exported bundles (`keel export`) no longer collapse blank lines inside fenced
   code blocks. Runs of blank lines are still compacted in prose, and the
   checked-in example exports are unchanged.
