@@ -11,6 +11,13 @@ rule, procedure, or examples change.
 
 ## [Unreleased]
 
+### Fixed
+
+- Folded block scalars (`key: >`) now follow YAML's folding rules. A blank
+  line between paragraphs becomes a single newline instead of two, and lines
+  indented deeper than the block keep the line breaks around them instead of
+  being joined with spaces.
+
 ### Added
 
 - `keel show <skill> --json` prints one skill as a JSON object: the same fields

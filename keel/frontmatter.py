@@ -239,17 +239,38 @@ def _parse_scalar(token: str, depth: int = 0) -> Any:
 
 
 def _fold_lines(lines: list[str]) -> str:
-    """Fold literal block lines using YAML's basic folding rules."""
+    """Fold block lines using YAML's folded-scalar rules.
 
-    folded: list[str] = []
-    for idx, line in enumerate(lines):
-        if idx == 0:
-            folded.append(line)
-        elif line == "" or lines[idx - 1] == "":
-            folded.append("\n" + line)
+    A single break between two plain lines becomes a space. Each empty line
+    becomes a newline (so one blank line between paragraphs gives one newline,
+    not two). Lines indented deeper than the block's base indent are "more
+    indented": the breaks around them stay newlines, and an empty line next to
+    one adds a newline on top of the break that is no longer folded away.
+    """
+
+    def more_indented(line: str) -> bool:
+        return line[:1] in (" ", "\t")
+
+    out: list[str] = []
+    prev: str | None = None
+    gap = 0  # empty lines seen since the previous non-empty line
+    for line in lines:
+        if line == "":
+            gap += 1
+            continue
+        if prev is None:
+            if gap:
+                out.append("\n" * gap)
+        elif gap == 0:
+            out.append("\n" if more_indented(prev) or more_indented(line) else " ")
         else:
-            folded.append(" " + line)
-    return "".join(folded)
+            out.append("\n" * (gap + (1 if more_indented(prev) or more_indented(line) else 0)))
+        out.append(line)
+        prev = line
+        gap = 0
+    if gap:
+        out.append("\n" * gap)
+    return "".join(out)
 
 
 def _split_lines(text: str) -> tuple[list[str], bool]:
