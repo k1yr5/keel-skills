@@ -372,7 +372,14 @@ def parse_frontmatter(text: str) -> tuple[dict[str, Any], str]:
             while i < n:
                 nxt = fm_lines[i]
                 if nxt.strip() == "":
-                    block_lines.append("")
+                    # A whitespace-only line indented deeper than the block's
+                    # content indent is content too: YAML keeps the extra
+                    # spaces beyond that indent. A shorter or equal-indent
+                    # line is just an empty line.
+                    if indent is not None and len(nxt) > indent:
+                        block_lines.append(nxt)
+                    else:
+                        block_lines.append("")
                     i += 1
                     continue
                 leading = len(nxt) - len(nxt.lstrip(" "))
@@ -387,7 +394,7 @@ def parse_frontmatter(text: str) -> tuple[dict[str, Any], str]:
             dedented: list[str] = []
             for ln in block_lines:
                 if ln.strip() == "":
-                    dedented.append("")
+                    dedented.append(ln[dedent:] if len(ln) > dedent else "")
                 else:
                     dedented.append(ln[dedent:])
             if not non_empty:

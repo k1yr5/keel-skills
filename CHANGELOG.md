@@ -13,6 +13,10 @@ rule, procedure, or examples change.
 
 ### Fixed
 
+- Literal and folded block scalars (`|` / `>`) now keep the extra spaces of a
+  whitespace-only line that is indented deeper than the block's content indent.
+  YAML treats such a line as content (`a\n  \nb`), while the parser used to
+  drop it to an empty line.
 - Block scalars (`|` and `>`) take their indentation from the first non-empty
   content line, as YAML does. A later line indented less than that (for
   example a comment at one space under content at two) used to be folded into

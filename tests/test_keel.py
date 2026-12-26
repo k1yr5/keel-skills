@@ -1343,6 +1343,25 @@ class FrontmatterRobustnessRegressionTests(unittest.TestCase):
         with self.assertRaisesRegex(FrontmatterError, "unexpected indentation"):
             parse_frontmatter("---\na: |\n    x\n  y\n---\n")
 
+    def test_block_scalar_keeps_indented_whitespace_lines(self) -> None:
+        # YAML keeps the spaces of a whitespace-only line that is indented
+        # deeper than the block's content indent (it is content, not a blank).
+        data, _ = parse_frontmatter("---\nd: |\n  a\n    \n  b\n---\n")
+        self.assertEqual(data["d"], "a\n  \nb\n")
+        data, _ = parse_frontmatter("---\nd: |\n  a\n \n  b\n---\n")
+        self.assertEqual(data["d"], "a\n\nb\n")
+        strip, _ = parse_frontmatter("---\nd: |-\n  a\n    \n---\n")
+        self.assertEqual(strip["d"], "a\n  ")
+        clip, _ = parse_frontmatter("---\nd: |\n  a\n    \n---\n")
+        self.assertEqual(clip["d"], "a\n  \n")
+        keep, _ = parse_frontmatter("---\nd: |+\n  a\n    \n---\n")
+        self.assertEqual(keep["d"], "a\n  \n")
+        folded, _ = parse_frontmatter("---\nd: >\n  a\n    \n  b\n---\n")
+        self.assertEqual(folded["d"], "a\n  \nb\n")
+        tail, _ = parse_frontmatter("---\nd: |\n  a\n    \nnext: 1\n---\n")
+        self.assertEqual(tail["d"], "a\n  \n")
+        self.assertEqual(tail["next"], 1)
+
     def test_atx_closing_hashes_require_space(self) -> None:
         headings, _ = scan_headings(
             "## C#\n## F#\n## Title ##\n## Foo # bar\n### nested\nbody\n", 2
