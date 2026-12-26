@@ -146,11 +146,16 @@ def render_skill(skill: Skill, target_name: str) -> str:
     return normalize_text(skill.raw)
 
 
-_ATX_RE = re.compile(r"^(#{1,6})(\s+.*)$")
+_ATX_RE = re.compile(r"^( {0,3})(#{1,6})([ \t]+.*)$")
 
 
 def _transform_body(body: str) -> str:
-    """Drop the body's H1 title and demote remaining headings by one level."""
+    """Drop the body's H1 title and demote remaining headings by one level.
+
+    Headings follow CommonMark: up to three leading spaces and a space or tab
+    after the hashes. The dropped H1 is the first one outside code fences; the
+    bundle already shows the skill name as the H2 section title.
+    """
 
     lines = body.replace("\r\n", "\n").replace("\r", "\n").split("\n")
     out: list[str] = []
@@ -172,14 +177,14 @@ def _transform_body(body: str) -> str:
             out.append(line)
             continue
         if fence is None:
-            if not removed_title and not line.startswith(" ") and line.startswith("# "):
-                removed_title = True
-                continue
             match = _ATX_RE.match(line)
             if match:
-                hashes = match.group(1)
+                indent, hashes, rest = match.groups()
+                if len(hashes) == 1 and not removed_title:
+                    removed_title = True
+                    continue
                 if len(hashes) < 6:
-                    line = "#" + hashes + match.group(2)
+                    line = indent + "#" + hashes + rest
         out.append(line)
     return "\n".join(out).strip("\n")
 
