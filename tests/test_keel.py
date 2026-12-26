@@ -164,6 +164,38 @@ class FrontmatterTests(unittest.TestCase):
                 data, _ = parse_frontmatter(text)
                 self.assertEqual(data["a"], expected)
 
+    def test_double_quoted_scalars_use_yaml_escapes(self) -> None:
+        text = (
+            "---\n"
+            'a: "runs \\x60code\\x60 blocks"\n'
+            'b: "bell \\a, escape \\e, nbsp \\_, nel \\N"\n'
+            'c: "emoji \\U0001F600 and \\u00e9"\n'
+            'd: "a\tb"\n'
+            'e: "keep \\ space and \\/ slash"\n'
+            "---\n"
+        )
+        data, _ = parse_frontmatter(text)
+        self.assertEqual(data["a"], "runs `code` blocks")
+        self.assertEqual(data["b"], "bell \a, escape \x1b, nbsp \xa0, nel \x85")
+        self.assertEqual(data["c"], "emoji \U0001F600 and \xe9")
+        self.assertEqual(data["d"], "a\tb")
+        self.assertEqual(data["e"], "keep  space and / slash")
+
+    def test_double_quoted_scalar_rejects_invalid_yaml_escapes(self) -> None:
+        cases = {
+            "unknown escape": '---\na: "bad \\q escape"\n---\n',
+            "short hex": '---\na: "bad \\x6"\n---\n',
+            "lone surrogate": '---\na: "bad \\uD800"\n---\n',
+            "out of range": '---\na: "bad \\U00110000"\n---\n',
+            "raw control": '---\na: "bad \x01 char"\n---\n',
+            "text after quote": '---\na: "one" "two"\n---\n',
+            "dangling escape": '---\na: "ends with \\"\n---\n',
+        }
+        for label, text in cases.items():
+            with self.subTest(label=label):
+                with self.assertRaises(FrontmatterError):
+                    parse_frontmatter(text)
+
     def test_parses_block_list_and_crlf(self) -> None:
         text = "---\r\nname: block-list\r\ntags:\r\n  - one\r\n  - two\r\n---\r\nBody\r\n"
         data, body = parse_frontmatter(text)
