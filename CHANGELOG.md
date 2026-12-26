@@ -13,6 +13,12 @@ rule, procedure, or examples change.
 
 ### Fixed
 
+- Exported bundles now recognise ATX headings the way CommonMark does: up to
+  three leading spaces and a space or tab after the hashes. A skill body that
+  starts with `#\tTitle` kept its heading as a stray H2 in the bundle, and
+  indented headings such as ` ## Sub` were not demoted. The first H1 is still
+  dropped, indented headings are demoted in place, and four-space indented
+  code lines stay untouched.
 - Double-quoted frontmatter scalars now decode YAML escapes instead of JSON's:
   `\x60`, `\e`, `\ `, `\N`, `\L`, `\_`, `\P`, `\U0001F600` and raw tabs are
   accepted like PyYAML does, while unknown escapes, control characters and lone

@@ -643,6 +643,44 @@ class ExportTests(unittest.TestCase):
         self.assertNotIn("First paragraph.\n\n\n", text)
         self.assertNotIn("After the tilde fence.\n\n\n", text)
 
+    def test_export_drops_h1_and_demotes_indented_or_tab_headings(self) -> None:
+        body = (
+            "#\tTab Title\n\n"
+            "Intro.\n\n"
+            " ## Indented Sub\n\n"
+            "  ### Deeper\n\n"
+            "   #### Deepest\n\n"
+            "    # Indented code, not a heading\n\n"
+            "###### Already six\n"
+        )
+        skill = Skill(
+            directory="heading-shapes",
+            rel_path="skills/heading-shapes/SKILL.md",
+            path=Path("unused"),
+            raw="unused",
+            frontmatter={
+                "name": "heading-shapes",
+                "description": "x" * 40,
+                "when_to_use": "y" * 20,
+                "tags": ["draft"],
+                "version": "0.1.0",
+            },
+            body=body,
+            tokens=1,
+        )
+        text = render_export([skill], "claude")
+        # The tab-separated H1 is the skill title and is dropped like "# Title".
+        self.assertNotIn("Tab Title", text)
+        self.assertIn("Intro.\n", text)
+        # Headings indented by up to three spaces are still demoted.
+        self.assertIn(" ### Indented Sub\n", text)
+        self.assertIn("  #### Deeper\n", text)
+        self.assertIn("   ##### Deepest\n", text)
+        # Four spaces is an indented code block, and H6 cannot go deeper.
+        self.assertIn("    # Indented code, not a heading\n", text)
+        self.assertIn("###### Already six\n", text)
+        self.assertNotIn("####### Already six", text)
+
     def test_export_stdout_matches_file_and_directory_output(self) -> None:
         expected_claude = render_export(self.catalog, "claude")
         code, out, err = run_cli(["--root", REPO_ROOT, "export", "--target", "claude"])
