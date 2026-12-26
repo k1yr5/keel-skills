@@ -1362,6 +1362,29 @@ class FrontmatterRobustnessRegressionTests(unittest.TestCase):
         self.assertEqual(tail["d"], "a\n  \n")
         self.assertEqual(tail["next"], 1)
 
+    def test_block_scalar_tab_content_is_not_indentation(self) -> None:
+        # YAML forbids tabs as indentation, but a tab after the block's
+        # indentation is content and must survive (PyYAML returns the same).
+        data, _ = parse_frontmatter("---\na: |\n  \tfoo\n---\n")
+        self.assertEqual(data["a"], "\tfoo\n")
+        data, _ = parse_frontmatter("---\na: |\n  foo\n  \tbar\n---\n")
+        self.assertEqual(data["a"], "foo\n\tbar\n")
+        data, _ = parse_frontmatter("---\na: |-\n  if x:\n  \treturn 1\n  y\n---\n")
+        self.assertEqual(data["a"], "if x:\n\treturn 1\ny")
+        folded, _ = parse_frontmatter("---\na: >\n  foo\n  \tbar\n  baz\n---\n")
+        self.assertEqual(folded["a"], "foo\n\tbar\nbaz\n")
+
+        # Tabs used for indentation are still rejected.
+        for bad in (
+            "---\ntags:\n\t- a\n---\n",
+            "---\na: |\n\tfoo\n---\n",
+            "---\na: |\n    x\n  \ty\n---\n",
+            "---\na:\n  - x\n  \t- y\n---\n",
+        ):
+            with self.subTest(bad=bad):
+                with self.assertRaisesRegex(FrontmatterError, "tabs cannot be used"):
+                    parse_frontmatter(bad)
+
     def test_atx_closing_hashes_require_space(self) -> None:
         headings, _ = scan_headings(
             "## C#\n## F#\n## Title ##\n## Foo # bar\n### nested\nbody\n", 2

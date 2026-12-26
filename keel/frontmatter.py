@@ -321,17 +321,6 @@ def parse_frontmatter(text: str) -> tuple[dict[str, Any], str]:
     if ended_with_newline and body_lines:
         body += "\n"
 
-    # YAML forbids tabs as indentation. Reject them before any block scanning
-    # so block lists cannot silently accept tab-indented items.
-    for offset, raw in enumerate(fm_lines):
-        if raw.strip() == "":
-            continue
-        prefix = raw[: len(raw) - len(raw.lstrip(" \t"))]
-        if "\t" in prefix:
-            raise FrontmatterError(
-                f"line {offset + 2}: tabs cannot be used for indentation"
-            )
-
     data: dict[str, Any] = {}
     i = 0
     n = len(fm_lines)
@@ -341,13 +330,26 @@ def parse_frontmatter(text: str) -> tuple[dict[str, Any], str]:
         raw = fm_lines[i]
         file_line = i + line_no_offset
         stripped = raw.strip()
-        if stripped == "" or stripped.startswith("#"):
+        if stripped == "":
             i += 1
             continue
+        # YAML forbids tabs as indentation, but tabs are ordinary content once
+        # a block scalar's indentation is past (see the block scalar loop).
         if raw[0].isspace():
+            prefix = raw[: len(raw) - len(raw.lstrip(" \t"))]
+            if "\t" in prefix:
+                raise FrontmatterError(
+                    f"line {file_line}: tabs cannot be used for indentation"
+                )
+            if stripped.startswith("#"):
+                i += 1
+                continue
             raise FrontmatterError(
                 f"line {file_line}: unexpected indentation (no parent key)"
             )
+        if stripped.startswith("#"):
+            i += 1
+            continue
         match = _KEY_RE.match(raw.rstrip())
         if not match:
             raise FrontmatterError(
@@ -429,7 +431,15 @@ def parse_frontmatter(text: str) -> tuple[dict[str, Any], str]:
                 while i < n:
                     item_raw = fm_lines[i]
                     item_stripped = item_raw.strip()
-                    if item_stripped == "" or item_stripped.startswith("#"):
+                    if item_stripped == "":
+                        i += 1
+                        continue
+                    if item_stripped.startswith("#"):
+                        prefix = item_raw[: len(item_raw) - len(item_raw.lstrip(" \t"))]
+                        if "\t" in prefix:
+                            raise FrontmatterError(
+                                f"line {i + line_no_offset}: tabs cannot be used for indentation"
+                            )
                         i += 1
                         continue
                     indent = len(item_raw) - len(item_raw.lstrip(" "))
