@@ -132,6 +132,38 @@ class FrontmatterTests(unittest.TestCase):
         self.assertEqual(data["folded"], "first line second line")
         self.assertEqual(body, "\n# Title\n\nBody line.\n")
 
+    def test_folded_block_scalars_follow_yaml_paragraph_rules(self) -> None:
+        cases = {
+            "paragraph break": (
+                "---\na: >\n  folded\n  text\n\n  next\n---\n",
+                "folded text\nnext\n",
+            ),
+            "two blank lines": (
+                "---\na: >\n  p1\n\n\n  p2\n---\n",
+                "p1\n\np2\n",
+            ),
+            "strip with blank line": (
+                "---\na: >-\n  p1\n\n  p2\n---\n",
+                "p1\np2",
+            ),
+            "keep with blank line": (
+                "---\na: >+\n  p1\n\n  p2\n\n---\n",
+                "p1\np2\n\n",
+            ),
+            "more-indented lines keep their breaks": (
+                "---\na: >\n  intro\n    code\n    more\n  outro\n---\n",
+                "intro\n  code\n  more\noutro\n",
+            ),
+            "blank line before a more-indented line": (
+                "---\na: >\n  intro\n\n    code\n  outro\n---\n",
+                "intro\n\n  code\noutro\n",
+            ),
+        }
+        for label, (text, expected) in cases.items():
+            with self.subTest(label=label):
+                data, _ = parse_frontmatter(text)
+                self.assertEqual(data["a"], expected)
+
     def test_parses_block_list_and_crlf(self) -> None:
         text = "---\r\nname: block-list\r\ntags:\r\n  - one\r\n  - two\r\n---\r\nBody\r\n"
         data, body = parse_frontmatter(text)
