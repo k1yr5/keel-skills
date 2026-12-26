@@ -13,6 +13,11 @@ rule, procedure, or examples change.
 
 ### Fixed
 
+- Double-quoted frontmatter scalars now decode YAML escapes instead of JSON's:
+  `\x60`, `\e`, `\ `, `\N`, `\L`, `\_`, `\P`, `\U0001F600` and raw tabs are
+  accepted like PyYAML does, while unknown escapes, control characters and lone
+  surrogate escapes such as `\uD800` are rejected with a clear error instead of
+  passing through `json.loads`.
 - Block scalars (`|` / `>`) no longer reject tab characters that sit after the block's
   indentation. A tab there is content in YAML (`  \tfoo` under two-space indentation is
   `\tfoo`), and that content is now kept instead of raising "tabs cannot be used for

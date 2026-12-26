@@ -22,7 +22,6 @@ to understand.
 
 from __future__ import annotations
 
-import json
 import re
 from typing import Any
 
@@ -38,6 +37,30 @@ _FLOAT_RE = re.compile(r"^[+-]?(?:\d+\.\d*|\.\d+)(?:[eE][+-]?\d+)?\Z")
 _LINE_SPLIT_RE = re.compile(r"\r\n|\r|\n")
 
 MAX_INLINE_LIST_DEPTH = 32
+
+# YAML double-quoted escapes (YAML 1.1/1.2), which differ from JSON's: \xNN,
+# \e, \ , \N, \_, \L, \P and \UXXXXXXXX are valid here, while JSON-only rules
+# such as lone surrogate escapes are not.
+_YAML_DOUBLE_ESCAPES: dict[str, str] = {
+    "0": "\x00",
+    "a": "\x07",
+    "b": "\x08",
+    "t": "\t",
+    "\t": "\t",
+    "n": "\n",
+    "v": "\x0b",
+    "f": "\x0c",
+    "r": "\r",
+    "e": "\x1b",
+    " ": " ",
+    '"': '"',
+    "/": "/",
+    "\\": "\\",
+    "N": "\x85",
+    "_": "\xa0",
+    "L": "\u2028",
+    "P": "\u2029",
+}
 
 
 def estimate_tokens(text: str) -> int:
@@ -191,6 +214,59 @@ def _split_flow_list(inner: str) -> list[str]:
     return parts
 
 
+def _unescape_double_quoted(body: str, token: str) -> str:
+    """Decode the body of a YAML double-quoted scalar.
+
+    Escapes follow YAML rather than JSON: ``\\x60``, ``\\e``, ``\\ ``,
+    ``\\N``, ``\\_``, ``\\L``, ``\\P``, ``\\U0001F600`` and raw tabs are
+    accepted, unknown escapes are rejected, and every escape has to resolve to
+    a Unicode scalar value (no lone surrogates).
+    """
+
+    out: list[str] = []
+    index = 0
+    length = len(body)
+    while index < length:
+        ch = body[index]
+        if ch != "\\":
+            code = ord(ch)
+            if ch == '"':
+                raise FrontmatterError(f"invalid double-quoted string: {token!r}")
+            if (code < 0x20 and ch != "\t") or code == 0x7F:
+                raise FrontmatterError(
+                    f"control character in double-quoted string: {token!r}"
+                )
+            out.append(ch)
+            index += 1
+            continue
+        index += 1
+        if index >= length:
+            raise FrontmatterError(f"dangling escape in double-quoted string: {token!r}")
+        esc = body[index]
+        if esc in _YAML_DOUBLE_ESCAPES:
+            out.append(_YAML_DOUBLE_ESCAPES[esc])
+            index += 1
+            continue
+        width = {"x": 2, "u": 4, "U": 8}.get(esc)
+        if width is None:
+            raise FrontmatterError(
+                f"invalid escape \\{esc} in double-quoted string: {token!r}"
+            )
+        digits = body[index + 1 : index + 1 + width]
+        if len(digits) != width or any(c not in "0123456789abcdefABCDEF" for c in digits):
+            raise FrontmatterError(
+                f"invalid escape \\{esc}{digits} in double-quoted string: {token!r}"
+            )
+        code = int(digits, 16)
+        if code > 0x10FFFF or 0xD800 <= code <= 0xDFFF:
+            raise FrontmatterError(
+                f"escape \\{esc}{digits} is not a Unicode scalar value: {token!r}"
+            )
+        out.append(chr(code))
+        index += 1 + width
+    return "".join(out)
+
+
 def _parse_scalar(token: str, depth: int = 0) -> Any:
     token = token.strip()
     if token == "":
@@ -198,13 +274,7 @@ def _parse_scalar(token: str, depth: int = 0) -> Any:
     if token.startswith('"'):
         if len(token) < 2 or not token.endswith('"'):
             raise FrontmatterError(f"unterminated double-quoted string: {token!r}")
-        try:
-            value = json.loads(token)
-        except json.JSONDecodeError as exc:
-            raise FrontmatterError(f"invalid double-quoted string: {token!r}") from exc
-        if not isinstance(value, str):
-            raise FrontmatterError(f"expected a string, got {type(value).__name__}")
-        return value
+        return _unescape_double_quoted(token[1:-1], token)
     if token.startswith("'"):
         if len(token) < 2 or not token.endswith("'"):
             raise FrontmatterError(f"unterminated single-quoted string: {token!r}")
