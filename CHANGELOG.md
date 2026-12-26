@@ -13,6 +13,9 @@ rule, procedure, or examples change.
 
 ### Fixed
 
+- Exported bundles (`keel export`) no longer collapse blank lines inside fenced
+  code blocks. Runs of blank lines are still compacted in prose, and the
+  checked-in example exports are unchanged.
 - Folded block scalars (`key: >`) now follow YAML's folding rules. A blank
   line between paragraphs becomes a single newline instead of two, and lines
   indented deeper than the block keep the line breaks around them instead of
