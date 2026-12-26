@@ -575,6 +575,42 @@ class ExportTests(unittest.TestCase):
                     self.assertIn(skill.description, text)
                 self.assertGreater(estimate_tokens(text), 15000)
 
+    def test_export_keeps_blank_lines_inside_code_fences(self) -> None:
+        code = "```python\ndef first():\n    return 1\n\n\ndef second():\n    return 2\n```"
+        body = (
+            "# Fence blanks\n\n"
+            "## The Rule\n\n"
+            "First paragraph.\n\n\n\nSecond paragraph.\n\n"
+            "## Example\n\n"
+            f"{code}\n\n\n\n"
+            "~~~text\nline one\n\n\nline two\n~~~\n\n\n\n"
+            "After the tilde fence.\n"
+        )
+        skill = Skill(
+            directory="fence-blanks",
+            rel_path="skills/fence-blanks/SKILL.md",
+            path=Path("unused"),
+            raw="unused",
+            frontmatter={
+                "name": "fence-blanks",
+                "description": "x" * 40,
+                "when_to_use": "y" * 20,
+                "tags": ["draft"],
+                "version": "0.1.0",
+            },
+            body=body,
+            tokens=1,
+        )
+        text = render_export([skill], "claude")
+        # Code samples keep their blank lines, backtick and tilde fences alike.
+        self.assertIn(code, text)
+        self.assertIn("~~~text\nline one\n\n\nline two\n~~~", text)
+        # Prose outside fences is still compacted to a single blank line.
+        self.assertIn("First paragraph.\n\nSecond paragraph.\n\n", text)
+        self.assertIn("~~~\n\nAfter the tilde fence.\n", text)
+        self.assertNotIn("First paragraph.\n\n\n", text)
+        self.assertNotIn("After the tilde fence.\n\n\n", text)
+
     def test_export_stdout_matches_file_and_directory_output(self) -> None:
         expected_claude = render_export(self.catalog, "claude")
         code, out, err = run_cli(["--root", REPO_ROOT, "export", "--target", "claude"])

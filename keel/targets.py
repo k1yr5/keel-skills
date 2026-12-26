@@ -184,6 +184,54 @@ def _transform_body(body: str) -> str:
     return "\n".join(out).strip("\n")
 
 
+def _code_fence(line: str) -> tuple[str, int] | None:
+    """Return (fence character, length) when ``line`` opens or closes a fence."""
+
+    stripped = line.lstrip()
+    if stripped.startswith("```") or stripped.startswith("~~~"):
+        char = stripped[0]
+        length = len(stripped) - len(stripped.lstrip(char))
+        return char, length
+    return None
+
+
+def _collapse_blank_lines(text: str) -> str:
+    """Collapse runs of blank lines to one, except inside fenced code blocks.
+
+    Prose between skills gets compacted the way the bundle always has been;
+    code samples keep their blank lines, since a two-blank-line gap between
+    Python functions or a transcript's empty lines are part of the example.
+    """
+
+    out: list[str] = []
+    fence: tuple[str, int] | None = None
+    pending_blank = False
+    for line in text.split("\n"):
+        marker = _code_fence(line)
+        if fence is not None:
+            out.append(line)
+            if (
+                marker is not None
+                and marker[0] == fence[0]
+                and marker[1] >= fence[1]
+                and line.lstrip()[marker[1] :].strip() == ""
+            ):
+                fence = None
+            continue
+        if line == "" and marker is None:
+            pending_blank = True
+            continue
+        if pending_blank:
+            out.append("")
+            pending_blank = False
+        out.append(line)
+        if marker is not None:
+            fence = marker
+    if pending_blank:
+        out.append("")
+    return "\n".join(out)
+
+
 def render_export(skills: Sequence[Skill] | Iterable[Skill], target_name: str) -> str:
     """Render every skill into one bundled instruction file for ``target``."""
 
@@ -235,13 +283,9 @@ def render_export(skills: Sequence[Skill] | Iterable[Skill], target_name: str) -
 
     parts.append("")
     parts.append("<!-- keel-skills:end -->")
-    # Normalize blank-line runs to keep the bundle compact.
-    text = "\n".join(parts)
-    text = re.sub(r"\n{3,}", "\n\n", text)
-    if target.kind == "cursor":
-        # The regex above must not disturb the frontmatter separator, and the
-        # frontmatter already carries its own trailing blank line.
-        return normalize_text(text)
+    # Normalize blank-line runs in prose to keep the bundle compact; fenced
+    # code blocks stay untouched so their examples survive byte-for-byte.
+    text = _collapse_blank_lines("\n".join(parts))
     return normalize_text(text)
 
 
