@@ -13,6 +13,11 @@ rule, procedure, or examples change.
 
 ### Fixed
 
+- Block scalars (`|` / `>`) no longer reject tab characters that sit after the block's
+  indentation. A tab there is content in YAML (`  \tfoo` under two-space indentation is
+  `\tfoo`), and that content is now kept instead of raising "tabs cannot be used for
+  indentation". Tabs used for indentation (before a list dash, a comment, or the first line of
+  a block scalar) are still rejected.
 - Literal and folded block scalars (`|` / `>`) now keep the extra spaces of a
   whitespace-only line that is indented deeper than the block's content indent.
   YAML treats such a line as content (`a\n  \nb`), while the parser used to
