@@ -323,10 +323,8 @@ Design decisions worth knowing:
 
 Keel Skills is part of a larger crew of building blocks. Two sibling projects:
 
-- [fleetdeck](../fleetdeck)
-- [sentinel-rt](../sentinel-rt)
-
-Cross-links are relative sibling paths so they work inside the shared workspace; point them at the standalone repositories if you mirror this one.
+- [fleetdeck](https://github.com/k1yr5/fleetdeck)
+- [sentinel-rt](https://github.com/k1yr5/sentinel-rt)
 
 ---
 
