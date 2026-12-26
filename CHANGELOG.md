@@ -13,6 +13,12 @@ rule, procedure, or examples change.
 
 ### Fixed
 
+- Block scalars (`|` and `>`) take their indentation from the first non-empty
+  content line, as YAML does. A later line indented less than that (for
+  example a comment at one space under content at two) used to be folded into
+  the value and lower the shared indent, adding spaces to every line; it now
+  ends the scalar. A less-indented non-comment line is rejected instead of
+  being silently absorbed.
 - Frontmatter block lists whose items sit at column 0 (`tags:` followed by
   `- a` on the next line, the form PyYAML writes by default) now parse. They
   used to fail with `expected 'key: value', got '- a'`.

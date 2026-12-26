@@ -1316,6 +1316,33 @@ class FrontmatterRobustnessRegressionTests(unittest.TestCase):
         folded_strip, _ = parse_frontmatter("---\na: >-\n  a\n  b\n---\n")
         self.assertEqual(folded_strip["a"], "a b")
 
+    def test_block_scalar_indent_comes_from_first_content_line(self) -> None:
+        # A comment indented less than the content ends the block scalar; it
+        # must not become part of the value or shift the content's indent.
+        data, _ = parse_frontmatter("---\na: |\n  x\n # trailing comment\nb: 1\n---\n")
+        self.assertEqual(data["a"], "x\n")
+        self.assertEqual(data["b"], 1)
+
+        data, _ = parse_frontmatter("---\ndescription: >\n  one\n  two\n # tail\n---\n")
+        self.assertEqual(data["description"], "one two\n")
+
+        # Blank lines before the trailing comment stay inside the scalar.
+        clip, _ = parse_frontmatter("---\na: |\n  x\n\n # tail\nb: 2\n---\n")
+        self.assertEqual(clip["a"], "x\n")
+        self.assertEqual(clip["b"], 2)
+        keep, _ = parse_frontmatter("---\na: |+\n  x\n\n # tail\n---\n")
+        self.assertEqual(keep["a"], "x\n\n")
+
+        # Indentation is fixed by the first non-empty line, not the minimum.
+        data, _ = parse_frontmatter("---\na: |\n    x\n    y\n---\n")
+        self.assertEqual(data["a"], "x\ny\n")
+        data, _ = parse_frontmatter("---\na: |\n  x\n    y\n  z\n---\n")
+        self.assertEqual(data["a"], "x\n  y\nz\n")
+
+        # A less-indented non-comment line cannot belong to the scalar.
+        with self.assertRaisesRegex(FrontmatterError, "unexpected indentation"):
+            parse_frontmatter("---\na: |\n    x\n  y\n---\n")
+
     def test_atx_closing_hashes_require_space(self) -> None:
         headings, _ = scan_headings(
             "## C#\n## F#\n## Title ##\n## Foo # bar\n### nested\nbody\n", 2

@@ -364,25 +364,32 @@ def parse_frontmatter(text: str) -> tuple[dict[str, Any], str]:
             style, chomp = block_match.group(1), block_match.group(2)
             i += 1
             block_lines: list[str] = []
+            # YAML fixes the block's indentation from its first non-empty line
+            # (or the explicit indicator, which this subset does not take).
+            # A later line indented less than that ends the scalar; it is never
+            # part of the content and must not lower the shared indent.
+            indent: int | None = None
             while i < n:
                 nxt = fm_lines[i]
                 if nxt.strip() == "":
                     block_lines.append("")
                     i += 1
                     continue
-                if not nxt[0].isspace():
+                leading = len(nxt) - len(nxt.lstrip(" "))
+                if indent is None:
+                    indent = leading
+                if leading < indent or indent == 0:
                     break
                 block_lines.append(nxt)
                 i += 1
             non_empty = [ln for ln in block_lines if ln.strip() != ""]
-            indents = [len(ln) - len(ln.lstrip(" ")) for ln in non_empty]
-            indent = min(indents) if indents else 0
+            dedent = indent if indent is not None else 0
             dedented: list[str] = []
             for ln in block_lines:
                 if ln.strip() == "":
                     dedented.append("")
                 else:
-                    dedented.append(ln[indent:])
+                    dedented.append(ln[dedent:])
             if not non_empty:
                 value = "\n" * len(dedented) if chomp == "+" else ""
             else:
