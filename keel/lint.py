@@ -128,9 +128,12 @@ def _lines_outside_fences(content: str) -> list[str]:
     out: list[str] = []
     fence: tuple[str, int] | None = None
     for line in content.splitlines():
-        stripped = line.lstrip()
+        # Four or more leading spaces (or a tab) start an indented code block,
+        # not a fence, matching CommonMark and the exporter's fence parser.
+        indent = len(line) - len(line.lstrip(" "))
+        stripped = line[indent:]
         marker: tuple[str, int] | None = None
-        if stripped.startswith("```") or stripped.startswith("~~~"):
+        if indent <= 3 and (stripped.startswith("```") or stripped.startswith("~~~")):
             char = stripped[0]
             length = len(stripped) - len(stripped.lstrip(char))
             marker = (char, length)
