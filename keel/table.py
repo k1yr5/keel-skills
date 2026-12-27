@@ -12,15 +12,21 @@ def display_width(text: str) -> int:
     East Asian wide and fullwidth characters (CJK text, fullwidth forms) and
     wide emoji take two columns, combining marks and format characters
     (zero-width joiner, variation selectors, bidi marks) take none, and control
-    characters are ignored.
+    characters are ignored. A Fitzpatrick skin-tone modifier right after an
+    emoji recolors that emoji and adds no columns of its own.
     """
 
     width = 0
+    prev_wide = False
     for char in text:
         category = unicodedata.category(char)
         if category in ("Mn", "Me", "Cf", "Cc"):
             continue
-        width += 2 if unicodedata.east_asian_width(char) in ("W", "F") else 1
+        wide = unicodedata.east_asian_width(char) in ("W", "F")
+        if wide and prev_wide and 0x1F3FB <= ord(char) <= 0x1F3FF:
+            continue
+        width += 2 if wide else 1
+        prev_wide = wide
     return width
 
 
