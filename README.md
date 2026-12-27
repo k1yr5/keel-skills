@@ -3,7 +3,7 @@
 ![Keel Skills banner: Skills that stop your agent from writing slop.](assets/banner.svg)
 
 [![skills: 20](https://img.shields.io/badge/skills-20-2f6f4e)](skills/)
-[![tests: 78 passing](https://img.shields.io/badge/tests-78%20passing-2f6f4e)](tests/test_keel.py)
+[![tests: 79 passing](https://img.shields.io/badge/tests-79%20passing-2f6f4e)](tests/test_keel.py)
 [![dependencies: 0](https://img.shields.io/badge/dependencies-0-2f6f4e)](pyproject.toml)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776ab)](pyproject.toml)
 [![license: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
@@ -283,7 +283,7 @@ keel-skills/
 ├── scripts/
 │   └── bench_prompts.py       # token cost vs configurable context budget
 ├── tests/
-│   └── test_keel.py           # stdlib unittest suite (78 tests)
+│   └── test_keel.py           # stdlib unittest suite (79 tests)
 ├── assets/                    # banner.svg and logo.svg
 ├── examples/                  # checked-in exports for Codex, Claude, Gemini, OpenCode, Cursor
 ├── community-skills/          # 10 opt-in domain skills; copied manually, never installed by default

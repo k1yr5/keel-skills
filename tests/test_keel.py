@@ -45,6 +45,7 @@ from keel.installer import install_skills  # noqa: E402
 from keel.lint import lint_pack  # noqa: E402
 from keel.scaffold import scaffold_skill, scaffold_text  # noqa: E402
 from keel.stats import compute_stats  # noqa: E402
+from keel.table import display_width, format_table  # noqa: E402
 from keel.targets import TARGET_NAMES, render_export, render_skill  # noqa: E402
 
 EXPECTED_SKILLS = [
@@ -914,6 +915,51 @@ class CliAndStatsTests(unittest.TestCase):
         self.assertEqual(payload["count"], 20)
         self.assertEqual(payload["canonical_tokens"], stats.canonical_tokens)
         self.assertEqual(set(payload["targets"]), set(TARGET_NAMES))
+
+    def test_table_padding_counts_terminal_columns(self) -> None:
+        self.assertEqual(display_width("plain"), 5)
+        self.assertEqual(display_width("\u68c0\u67e5"), 4)
+        self.assertEqual(display_width("cafe\u0301"), 4)
+        self.assertEqual(display_width("\U0001f680 launch"), 9)
+        self.assertEqual(display_width("\uff21\uff22"), 4)
+        self.assertEqual(display_width("a\u200db"), 2)
+
+        headers = ["Skill", "Version", "Tokens", "Value", "Tags"]
+        rows = [
+            [
+                "cjk-demo",
+                "1.0.0",
+                "120",
+                "\u68c0\u67e5 PR \u65f6\u4f7f\u7528\uff0c\u786e\u4fdd\u4e2d\u6587\u63cf\u8ff0\u4e0d\u4f1a\u6491\u7834\u8868\u683c\u5bf9\u9f50",
+                "review,i18n",
+            ],
+            ["ascii-demo", "1.0.0", "99", "plain ascii description here", "review"],
+        ]
+        table = format_table(headers, rows, right=(2,))
+        lines = table.splitlines()
+        # len() counts the CJK row as 66 characters wide, but it occupies 86
+        # columns. Before the fix its padding followed len(), so the row printed
+        # 90 columns wide under a 63-column header and Tags did not line up.
+        self.assertEqual(len(lines[2]), 66)
+        self.assertEqual(display_width(lines[2]), 86)
+        # Header, underline and both data rows carry Tags/review in the same column (75).
+        last_cell_columns = [
+            display_width(line) - display_width(line.rsplit("  ", 1)[-1]) for line in lines
+        ]
+        self.assertEqual(last_cell_columns, [75, 75, 75, 75])
+
+        # ASCII tables render exactly as they did with len()-based padding.
+        self.assertEqual(
+            format_table(["Name", "Count"], [["alpha", "1"], ["b", "22"]], right=(1,)),
+            "\n".join(
+                [
+                    "Name   Count",
+                    "-----  -----",
+                    "alpha      1",
+                    "b         22",
+                ]
+            ),
+        )
 
     def test_index_write_and_check_commands(self) -> None:
         pack = copy_pack(self.tmp)

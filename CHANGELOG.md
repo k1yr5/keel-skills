@@ -13,6 +13,12 @@ rule, procedure, or examples change.
 
 ### Fixed
 
+- Tables (`keel list`, `keel stats`, `scripts/bench_prompts.py`) now pad cells by
+  terminal column width instead of character count. Descriptions or names with CJK
+  text, fullwidth forms, emoji or combining marks pushed the later columns out of
+  line; `keel/table.py` gains `display_width()` (wide/fullwidth characters and wide
+  emoji count as two columns, combining marks and format characters as zero) and
+  ASCII output is unchanged.
 - Exported bundles now recognise ATX headings the way CommonMark does: up to
   three leading spaces and a space or tab after the hashes. A skill body that
   starts with `#\tTitle` kept its heading as a stray H2 in the bundle, and
