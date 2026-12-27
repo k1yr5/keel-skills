@@ -1872,5 +1872,71 @@ class EmptyPackStatsTests(unittest.TestCase):
         self.assertIn("TOTAL", text)
 
 
+class FrontmatterScalarAndFlowEdgeTests(unittest.TestCase):
+    """Documented scalar and flow-sequence edge cases that had no coverage."""
+
+    def parse(self, frontmatter: str) -> dict:
+        data, _ = parse_frontmatter(f"---\n{frontmatter}---\n")
+        return data
+
+    def test_empty_inline_list_parses_to_empty_list(self) -> None:
+        self.assertEqual(self.parse("tags: []\n"), {"tags": []})
+        self.assertEqual(self.parse("tags: [[], [a, b]]\n"), {"tags": [[], ["a", "b"]]})
+
+    def test_plain_null_forms_parse_to_none(self) -> None:
+        data = self.parse("a: null\nb: ~\nc: NULL\nd: Null\n")
+        self.assertEqual(data, {"a": None, "b": None, "c": None, "d": None})
+
+    def test_plain_floats_and_integers_parse_as_numbers(self) -> None:
+        data = self.parse("a: 1.5\nb: -0.25\nc: .5\nd: 2.\ne: +3\nf: 0\ng: 007\n")
+        self.assertEqual(data["a"], 1.5)
+        self.assertEqual(data["b"], -0.25)
+        self.assertEqual(data["c"], 0.5)
+        self.assertEqual(data["d"], 2.0)
+        self.assertIsInstance(data["a"], float)
+        self.assertEqual(data["e"], 3)
+        self.assertIsInstance(data["e"], int)
+        self.assertEqual(data["f"], 0)
+        # YAML 1.2 has no leading-zero octal form, so "007" stays a string.
+        self.assertEqual(data["g"], "007")
+
+    def test_block_list_items_use_the_same_scalar_rules(self) -> None:
+        data = self.parse("items:\n  - []\n  - null\n  - ~\n  - 1.5\n  - plain\n")
+        self.assertEqual(data["items"], [[], None, None, 1.5, "plain"])
+
+    def test_reserved_yaml_indicators_are_rejected_as_plain_scalars(self) -> None:
+        for token in ("!tag", "&anchor value", "*alias", "@foo", "`foo", "%TAG"):
+            with self.subTest(token=token), self.assertRaisesRegex(
+                FrontmatterError, "unsupported YAML syntax"
+            ):
+                self.parse(f"key: {token}\n")
+
+    def test_unterminated_single_quoted_scalar_is_rejected(self) -> None:
+        with self.assertRaisesRegex(FrontmatterError, "unterminated single-quoted string"):
+            self.parse("name: 'oops\n")
+
+    def test_unterminated_inline_list_is_rejected(self) -> None:
+        with self.assertRaisesRegex(FrontmatterError, "unterminated inline list"):
+            self.parse("tags: [a, b\n")
+
+    def test_malformed_inline_lists_raise_clear_errors(self) -> None:
+        for value, message in (
+            ("[a]]", "unbalanced brackets"),
+            ("[[a, b]", "unbalanced brackets"),
+            ('[a, "b]', "unterminated quote"),
+        ):
+            with self.subTest(value=value), self.assertRaisesRegex(FrontmatterError, message):
+                self.parse(f"tags: {value}\n")
+
+    def test_folded_block_keeps_leading_blank_lines(self) -> None:
+        self.assertEqual(self.parse("text: >\n\n  hello\n  world\n")["text"], "\nhello world\n")
+        self.assertEqual(
+            self.parse("text: >\n\n\n  hello\n  world\n")["text"], "\n\nhello world\n"
+        )
+
+    def test_folded_block_strip_chomping_removes_trailing_newline(self) -> None:
+        self.assertEqual(self.parse("text: >-\n  hello\n  world\n")["text"], "hello world")
+
+
 if __name__ == "__main__":
     unittest.main()
