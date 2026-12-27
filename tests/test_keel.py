@@ -992,6 +992,11 @@ class CliAndStatsTests(unittest.TestCase):
         self.assertTrue(lines[3].endswith("  None"))
         self.assertTrue(all(line == line.rstrip() for line in lines))
 
+    def test_format_table_strips_trailing_whitespace_from_underline(self) -> None:
+        table = format_table(["Name", ""], [["alpha", ""], ["b", ""]])
+        self.assertEqual(table, "\n".join(["Name", "-----", "alpha", "b"]))
+        self.assertTrue(all(line == line.rstrip() for line in table.splitlines()))
+
     def test_format_table_rejects_mismatched_rows(self) -> None:
         with self.assertRaisesRegex(ValueError, "same number of columns"):
             format_table(["Name", "Count"], [["alpha"]])
