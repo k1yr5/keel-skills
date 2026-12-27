@@ -131,6 +131,10 @@ def _fence_marker(line: str) -> tuple[str, int] | None:
     if stripped.startswith("```") or stripped.startswith("~~~"):
         char = stripped[0]
         length = len(stripped) - len(stripped.lstrip(char))
+        # CommonMark forbids backticks in a backtick fence's info string, so a
+        # line such as ```inline``` is an inline code span, not a fence opener.
+        if char == "`" and "`" in stripped[length:]:
+            return None
         return char, length
     return None
 
