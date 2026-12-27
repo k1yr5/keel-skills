@@ -6,6 +6,19 @@ import unicodedata
 from typing import Any, Iterable, Sequence
 
 
+_VS16_WIDENS = (
+    0x00A9,
+    0x00AE,
+    0x3030,
+    0x303D,
+    0x3297,
+    0x3299,
+)
+
+def _vs16_base_can_widen(code: int) -> bool:
+    """True for text-default emoji bases that U+FE0F promotes to two columns."""
+    return code in _VS16_WIDENS or 0x203C <= code <= 0x2B55
+
 def display_width(text: str) -> int:
     """Return the number of terminal columns ``text`` occupies.
 
@@ -13,19 +26,29 @@ def display_width(text: str) -> int:
     wide emoji take two columns, combining marks and format characters
     (zero-width joiner, variation selectors, bidi marks) take none, and control
     characters are ignored. A Fitzpatrick skin-tone modifier right after an
-    emoji recolors that emoji and adds no columns of its own. Wide emoji
-    joined by a zero-width joiner (family and profession sequences) count as
-    one two-column glyph. Keycap sequences (a digit or #/* followed by
-    U+FE0F and U+20E3) occupy two columns as well.
+    emoji recolors that emoji and adds no columns of its own. A variation
+    selector U+FE0F promotes a text-default emoji (for example U+2764 heart) to
+    its wide emoji presentation. Wide emoji joined by a zero-width joiner
+    (family and profession sequences) count as one two-column glyph. Keycap
+    sequences (a digit or #/* followed by U+FE0F and U+20E3) occupy two columns
+    as well.
     """
 
     width = 0
     prev_wide = False
+    prev_code: int | None = None
     after_zwj = False
     for char in text:
         category = unicodedata.category(char)
         if char == "\u200d":
             after_zwj = True
+            continue
+        if char == "\ufe0f":
+            # Emoji presentation selector: a narrow text-default emoji becomes
+            # a two-column glyph, while ordinary text such as "x" is unchanged.
+            if width > 0 and not prev_wide and prev_code is not None and _vs16_base_can_widen(prev_code):
+                width += 1
+                prev_wide = True
             continue
         if char == "\u20e3":
             # U+20E3 turns the preceding ASCII base into a two-column keycap
@@ -47,6 +70,7 @@ def display_width(text: str) -> int:
         after_zwj = False
         width += 2 if wide else 1
         prev_wide = wide
+        prev_code = ord(char)
     return width
 
 
