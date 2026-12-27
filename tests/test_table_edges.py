@@ -21,5 +21,24 @@ class TableControlCharacterTests(unittest.TestCase):
         self.assertEqual(lines[2], "a\x07b     1")
         self.assertEqual(lines[3], "plain  22")
 
+class TableEmojiModifierTests(unittest.TestCase):
+    def test_skin_tone_modifier_adds_no_columns_after_an_emoji(self) -> None:
+        # U+1F44D (thumbs up) + U+1F3FD (medium skin tone) renders as one 2-column glyph.
+        self.assertEqual(display_width("\U0001F44D"), 2)
+        self.assertEqual(display_width("\U0001F44D\U0001F3FD"), 2)
+        # A modifier without a preceding emoji still occupies its own 2 columns.
+        self.assertEqual(display_width("\U0001F3FD"), 2)
+        self.assertEqual(display_width("x\U0001F3FD"), 3)
+
+    def test_table_columns_stay_aligned_with_skin_tone_emoji(self) -> None:
+        table = format_table(
+            ["Name", "Count"], [["\U0001F44D\U0001F3FD ok", "1"], ["plain", "22"]], right=(1,)
+        )
+        lines = table.splitlines()
+        self.assertEqual(lines[0], "Name   Count")
+        self.assertEqual(lines[1], "-----  -----")
+        self.assertEqual(lines[2], "\U0001F44D\U0001F3FD ok      1")
+        self.assertEqual(lines[3], "plain     22")
+
 if __name__ == "__main__":
     unittest.main()
