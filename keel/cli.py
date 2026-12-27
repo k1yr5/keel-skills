@@ -31,6 +31,12 @@ from .table import format_table
 def _truncate(text: str, limit: int) -> str:
     if len(text) <= limit:
         return text
+    if limit <= 0:
+        return ""
+    if limit <= 3:
+        # Not enough room for the "..." marker plus any content: return only
+        # the marker itself, cut to the requested width, never more.
+        return "." * limit
     return text[: limit - 3].rstrip() + "..."
 
 
