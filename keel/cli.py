@@ -176,8 +176,8 @@ def _resolve_root(args: argparse.Namespace) -> Path:
 def cmd_list(args: argparse.Namespace) -> int:
     root = _resolve_root(args)
     skills = sorted(load_catalog(root), key=lambda skill: skill.name)
-    tag = args.tag.strip().lower() if args.tag else None
-    if tag:
+    tag = args.tag.strip().lower() if args.tag is not None else None
+    if tag is not None:
         skills = [skill for skill in skills if tag in skill.tags]
 
     if args.json:
@@ -197,7 +197,7 @@ def cmd_list(args: argparse.Namespace) -> int:
         return 0
 
     if not skills:
-        if tag:
+        if tag is not None:
             print(f"No skills tagged {tag!r}. Try 'keel list' to see every skill.")
         else:
             print("No skills found.")
