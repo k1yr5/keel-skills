@@ -136,7 +136,11 @@ def _lines_outside_fences(content: str) -> list[str]:
         if indent <= 3 and (stripped.startswith("```") or stripped.startswith("~~~")):
             char = stripped[0]
             length = len(stripped) - len(stripped.lstrip(char))
-            marker = (char, length)
+            # CommonMark forbids backticks in a backtick fence's info string, so a
+            # line such as ```inline``` is an inline code span, not a fence opener.
+            # Mirrors keel.targets._code_fence so lint and export agree.
+            if not (char == "`" and "`" in stripped[length:]):
+                marker = (char, length)
         if marker is not None:
             if fence is None:
                 fence = marker
