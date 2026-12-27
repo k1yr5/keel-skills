@@ -43,7 +43,7 @@ from .frontmatter import (
     parse_frontmatter,
 )
 
-_NUMBERED_RE = re.compile(r"^(\d+)\.\s+\S")
+_NUMBERED_RE = re.compile(r"^([0-9]+)\.\s+\S")
 _CHECKBOX_RE = re.compile(r"^- \[ \] \S")
 
 
