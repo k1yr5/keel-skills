@@ -59,7 +59,7 @@ def format_table(
         ]
         return "  ".join(padded).rstrip()
 
-    lines = [render(head), "  ".join("-" * width for width in widths)]
+    lines = [render(head), "  ".join("-" * width for width in widths).rstrip()]
     lines.extend(render(row) for row in body)
     return "\n".join(lines)
 
