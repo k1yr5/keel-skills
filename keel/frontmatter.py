@@ -32,8 +32,8 @@ class FrontmatterError(ValueError):
 
 _KEY_RE = re.compile(r"^([A-Za-z_][A-Za-z0-9_-]*):(?:\s*(.*))?\Z")
 _BLOCK_SCALAR_RE = re.compile(r"^([|>])([+-]?)\s*(?:#.*)?\Z")
-_INT_RE = re.compile(r"^[+-]?(?:0|[1-9]\d*)\Z")
-_FLOAT_RE = re.compile(r"^[+-]?(?:\d+\.\d*|\.\d+)(?:[eE][+-]?\d+)?\Z")
+_INT_RE = re.compile(r"^[+-]?(?:0|[1-9][0-9]*)\Z")
+_FLOAT_RE = re.compile(r"^[+-]?(?:[0-9]+\.[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?\Z")
 _LINE_SPLIT_RE = re.compile(r"\r\n|\r|\n")
 
 MAX_INLINE_LIST_DEPTH = 32
