@@ -122,7 +122,12 @@ class Skill:
 def _fence_marker(line: str) -> tuple[str, int] | None:
     """Return (fence char, length) if the line opens/closes a Markdown fence."""
 
-    stripped = line.lstrip()
+    # CommonMark allows up to three leading spaces on a fence; four or more
+    # spaces start an indented code block instead.
+    indent = len(line) - len(line.lstrip(" "))
+    if indent > 3:
+        return None
+    stripped = line[indent:]
     if stripped.startswith("```") or stripped.startswith("~~~"):
         char = stripped[0]
         length = len(stripped) - len(stripped.lstrip(char))
