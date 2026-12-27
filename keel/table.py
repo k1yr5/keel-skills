@@ -13,6 +13,9 @@ _VS16_WIDENS = (
     0x303D,
     0x3297,
     0x3299,
+    # U+1F3F3 WHITE FLAG is text-default (narrow) and becomes the wide emoji
+    # base of the rainbow flag U+1F3F3 U+FE0F U+200D U+1F308 when followed by VS16.
+    0x1F3F3,
 )
 
 def _vs16_base_can_widen(code: int) -> bool:
