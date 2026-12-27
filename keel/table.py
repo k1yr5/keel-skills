@@ -13,18 +13,31 @@ def display_width(text: str) -> int:
     wide emoji take two columns, combining marks and format characters
     (zero-width joiner, variation selectors, bidi marks) take none, and control
     characters are ignored. A Fitzpatrick skin-tone modifier right after an
-    emoji recolors that emoji and adds no columns of its own.
+    emoji recolors that emoji and adds no columns of its own. Wide emoji
+    joined by a zero-width joiner (family and profession sequences) count as
+    one two-column glyph.
     """
 
     width = 0
     prev_wide = False
+    after_zwj = False
     for char in text:
         category = unicodedata.category(char)
+        if char == "\u200d":
+            after_zwj = True
+            continue
         if category in ("Mn", "Me", "Cf", "Cc"):
             continue
         wide = unicodedata.east_asian_width(char) in ("W", "F")
         if wide and prev_wide and 0x1F3FB <= ord(char) <= 0x1F3FF:
             continue
+        # A wide emoji joined to a preceding wide emoji by ZWJ (e.g. the
+        # people in a family or profession sequence) renders as part of that
+        # same two-column glyph, so it adds no columns of its own.
+        if wide and prev_wide and after_zwj:
+            after_zwj = False
+            continue
+        after_zwj = False
         width += 2 if wide else 1
         prev_wide = wide
     return width
