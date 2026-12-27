@@ -1835,9 +1835,6 @@ class CliRobustnessRegressionTests(unittest.TestCase):
         self.assertIn("extra-skill", [entry["name"] for entry in index["skills"]])
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 class EmptyPackStatsTests(unittest.TestCase):
     def test_compute_stats_reports_a_clear_error_for_an_empty_pack(self) -> None:
         from keel.catalog import KeelError
@@ -1873,3 +1870,7 @@ class EmptyPackStatsTests(unittest.TestCase):
         text = format_stats_text(stats)
         self.assertIn("Keel stats: 0 skills", text)
         self.assertIn("TOTAL", text)
+
+
+if __name__ == "__main__":
+    unittest.main()
