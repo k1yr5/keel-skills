@@ -15,7 +15,8 @@ def display_width(text: str) -> int:
     characters are ignored. A Fitzpatrick skin-tone modifier right after an
     emoji recolors that emoji and adds no columns of its own. Wide emoji
     joined by a zero-width joiner (family and profession sequences) count as
-    one two-column glyph.
+    one two-column glyph. Keycap sequences (a digit or #/* followed by
+    U+FE0F and U+20E3) occupy two columns as well.
     """
 
     width = 0
@@ -25,6 +26,12 @@ def display_width(text: str) -> int:
         category = unicodedata.category(char)
         if char == "\u200d":
             after_zwj = True
+            continue
+        if char == "\u20e3":
+            # U+20E3 turns the preceding ASCII base into a two-column keycap
+            # glyph (for example 1️⃣). The base already contributed one column.
+            if width > 0 and not prev_wide:
+                width += 1
             continue
         if category in ("Mn", "Me", "Cf", "Cc"):
             continue
