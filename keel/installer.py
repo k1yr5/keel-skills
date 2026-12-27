@@ -408,7 +408,7 @@ def install_skills(
             else:
                 display = (Path(path).expanduser() / skill.name / "SKILL.md").as_posix()
         else:
-            display = Path(os.path.relpath(syntactic_dest, Path(dest_root))).as_posix()
+            display = Path(os.path.relpath(syntactic_dest, dest)).as_posix()
             if display.startswith("./"):
                 display = display[2:]
 
