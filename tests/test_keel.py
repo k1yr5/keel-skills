@@ -961,6 +961,12 @@ class CliAndStatsTests(unittest.TestCase):
             ),
         )
 
+    def test_format_table_rejects_mismatched_rows(self) -> None:
+        with self.assertRaisesRegex(ValueError, "same number of columns"):
+            format_table(["Name", "Count"], [["alpha"]])
+        with self.assertRaisesRegex(ValueError, "same number of columns"):
+            format_table(["Name", "Count"], [["alpha", "1", "extra"]])
+
     def test_index_write_and_check_commands(self) -> None:
         pack = copy_pack(self.tmp)
         code, out, err = run_cli(["--root", pack, "index", "--check"])
