@@ -2,7 +2,26 @@
 
 from __future__ import annotations
 
+import unicodedata
 from typing import Any, Iterable, Sequence
+
+
+def display_width(text: str) -> int:
+    """Return the number of terminal columns ``text`` occupies.
+
+    East Asian wide and fullwidth characters (CJK text, fullwidth forms) and
+    wide emoji take two columns, combining marks and format characters
+    (zero-width joiner, variation selectors, bidi marks) take none, and control
+    characters are ignored.
+    """
+
+    width = 0
+    for char in text:
+        category = unicodedata.category(char)
+        if category in ("Mn", "Me", "Cf", "Cc"):
+            continue
+        width += 2 if unicodedata.east_asian_width(char) in ("W", "F") else 1
+    return width
 
 
 def format_table(
@@ -10,10 +29,13 @@ def format_table(
     rows: Iterable[Sequence[Any]],
     right: Iterable[int] = (),
 ) -> str:
-    """Render an aligned ASCII table with a dashed header underline.
+    """Render an aligned plain-text table with a dashed header underline.
 
     ``right`` holds column indexes to right-align (conventionally numbers).
-    Trailing whitespace is stripped from every line so output is copy-friendly.
+    Padding follows terminal column width, not character count, so CJK text,
+    emoji and combining marks keep the later columns lined up; ASCII output is
+    unchanged. Trailing whitespace is stripped from every line so output is
+    copy-friendly.
     """
 
     right_set = set(right)
@@ -21,25 +43,25 @@ def format_table(
     head = [str(cell) for cell in headers]
     if body and any(len(row) != len(head) for row in body):
         raise ValueError("every table row must have the same number of columns as headers")
-    widths = [len(cell) for cell in head]
+    widths = [display_width(cell) for cell in head]
     for row in body:
         for idx, cell in enumerate(row):
-            widths[idx] = max(widths[idx], len(cell))
+            widths[idx] = max(widths[idx], display_width(cell))
 
-    def render(cells: Sequence[str], header: bool = False) -> str:
-        padded: list[str] = []
-        for idx, cell in enumerate(cells):
-            if idx in right_set and not header:
-                padded.append(cell.rjust(widths[idx]))
-            elif idx in right_set and header:
-                padded.append(cell.rjust(widths[idx]))
-            else:
-                padded.append(cell.ljust(widths[idx]))
+    def pad(cell: str, width: int, align_right: bool) -> str:
+        gap = " " * max(0, width - display_width(cell))
+        return gap + cell if align_right else cell + gap
+
+    def render(cells: Sequence[str]) -> str:
+        padded = [
+            pad(cell, widths[idx], idx in right_set)
+            for idx, cell in enumerate(cells)
+        ]
         return "  ".join(padded).rstrip()
 
-    lines = [render(head, header=True), "  ".join("-" * width for width in widths)]
+    lines = [render(head), "  ".join("-" * width for width in widths)]
     lines.extend(render(row) for row in body)
     return "\n".join(lines)
 
 
-__all__ = ["format_table"]
+__all__ = ["display_width", "format_table"]
