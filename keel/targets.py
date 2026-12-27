@@ -249,10 +249,11 @@ def render_export(skills: Sequence[Skill] | Iterable[Skill], target_name: str) -
     target = get_target(target_name)
     ordered = sorted(list(skills), key=lambda skill: skill.name)
     count = len(ordered)
+    skill_noun = "skill" if count == 1 else "skills"
 
     if target.kind == "cursor":
         description = (
-            f"Bundled Keel engineering guardrails ({count} skills) that stop coding "
+            f"Bundled Keel engineering guardrails ({count} {skill_noun}) that stop coding "
             "agents from writing slop. Apply the relevant skill before editing."
         )
         parts: list[str] = [_cursor_frontmatter(description, always_apply=False)]

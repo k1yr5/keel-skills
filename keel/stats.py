@@ -123,9 +123,10 @@ def compute_stats(root: Path | str) -> PackStats:
 def format_stats_text(stats: PackStats) -> str:
     """Render the human-readable stats report."""
 
+    skill_noun = "skill" if stats.count == 1 else "skills"
     lines: list[str] = []
     lines.append(
-        f"Keel stats: {stats.count} skills | estimator: ceil(chars / 4), approximate"
+        f"Keel stats: {stats.count} {skill_noun} | estimator: ceil(chars / 4), approximate"
     )
     lines.append("")
     lines.append("Skill token cost")
