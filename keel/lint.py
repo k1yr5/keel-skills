@@ -127,7 +127,8 @@ def _lines_outside_fences(content: str) -> list[str]:
 
     out: list[str] = []
     fence: tuple[str, int] | None = None
-    for line in content.splitlines():
+    normalized = content.replace("\r\n", "\n").replace("\r", "\n")
+    for line in normalized.split("\n"):
         # Four or more leading spaces (or a tab) start an indented code block,
         # not a fence, matching CommonMark and the exporter's fence parser.
         indent = len(line) - len(line.lstrip(" "))
