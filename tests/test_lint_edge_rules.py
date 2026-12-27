@@ -234,6 +234,23 @@ class LintSectionEdgeTests(unittest.TestCase):
                 self.assertEqual([i.code for i in report.issues], [expected_code])
                 self.assertIn(message, report.issues[0].message)
 
+    def test_empty_bullets_do_not_satisfy_anti_patterns_minimum(self) -> None:
+        bare = VALID_SKILL.replace(
+            "- Skipping the first concrete sample step.\n"
+            "- Writing vague advice that nobody can verify.\n"
+            "- Ignoring the checklist below.\n",
+            "- \n-   \n- \t\n",
+        )
+        report = lint_pack(make_pack(self.tmp, bare), check_index=False)
+        self.assertFalse(report.ok)
+        self.assertEqual([i.code for i in report.issues], ["anti-patterns-count"])
+        self.assertIn("has 0 bullet(s); require at least 3", report.issues[0].message)
+
+        one_real = bare.replace("- \t\n", "- One concrete anti-pattern with content.\n")
+        report = lint_pack(make_pack(self.tmp / "one", one_real), check_index=False)
+        self.assertEqual([i.code for i in report.issues], ["anti-patterns-count"])
+        self.assertIn("has 1 bullet(s); require at least 3", report.issues[0].message)
+
 
 class LintEntryEdgeTests(unittest.TestCase):
     def setUp(self) -> None:

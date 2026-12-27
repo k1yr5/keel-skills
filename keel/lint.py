@@ -165,7 +165,9 @@ def _numbered_items(content: str) -> list[int]:
 
 def _bullet_count(content: str) -> int:
     return sum(
-        1 for line in _lines_outside_fences(content) if line.startswith("- ")
+        1
+        for line in _lines_outside_fences(content)
+        if line.startswith("- ") and line[2:].strip()
     )
 
 
