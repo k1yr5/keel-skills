@@ -916,6 +916,22 @@ class CliAndStatsTests(unittest.TestCase):
         self.assertEqual(payload["canonical_tokens"], stats.canonical_tokens)
         self.assertEqual(set(payload["targets"]), set(TARGET_NAMES))
 
+    def test_empty_skills_dir_reports_clean_errors(self) -> None:
+        pack = Path(self.tmp)
+        (pack / "skills").mkdir(exist_ok=True)
+        with self.assertRaises(KeelError) as ctx:
+            compute_stats(pack)
+        self.assertIn("no skills found", str(ctx.exception))
+
+        code, out, err = run_cli(["--root", str(pack), "stats"])
+        self.assertEqual(code, 1)
+        self.assertEqual(out, "")
+        self.assertIn("no skills found", err)
+
+        report = lint_pack(pack, check_index=False)
+        self.assertFalse(report.ok)
+        self.assertIn("no-skills", [issue.code for issue in report.issues])
+
     def test_table_padding_counts_terminal_columns(self) -> None:
         self.assertEqual(display_width("plain"), 5)
         self.assertEqual(display_width("\u68c0\u67e5"), 4)
