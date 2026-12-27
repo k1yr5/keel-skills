@@ -1834,6 +1834,21 @@ class CliRobustnessRegressionTests(unittest.TestCase):
         self.assertIsNone(error)
         self.assertIn("extra-skill", [entry["name"] for entry in index["skills"]])
 
+    def test_scaffold_rolls_back_when_starter_write_fails(self) -> None:
+        pack = copy_pack(self.tmp)
+        skill_dir = pack / "skills" / "extra-skill"
+        with mock.patch("pathlib.Path.write_text", side_effect=OSError("disk full")):
+            with self.assertRaisesRegex(OSError, "disk full"):
+                scaffold_skill(pack, "extra-skill")
+        # Failing before SKILL.md exists must still remove the new directory so
+        # a retry is not blocked by an empty "already exists" skill folder.
+        self.assertFalse(skill_dir.exists())
+        self.assertTrue(lint_pack(pack).ok)
+        skill_path, count = scaffold_skill(pack, "extra-skill")
+        self.assertEqual(count, 21)
+        self.assertEqual(skill_path, skill_dir / "SKILL.md")
+        self.assertTrue(skill_path.is_file())
+
 
 class EmptyPackStatsTests(unittest.TestCase):
     def test_compute_stats_reports_a_clear_error_for_an_empty_pack(self) -> None:
