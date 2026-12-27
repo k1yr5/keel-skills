@@ -18,5 +18,13 @@ class CollapseBlankLinesTests(unittest.TestCase):
             "before\n```\ncode\n   \n\nmore\n```\n\nafter",
         )
 
+    def test_trailing_blank_run_collapses_to_one_newline(self) -> None:
+        self.assertEqual(_collapse_blank_lines("one\n\n\n"), "one\n")
+        self.assertEqual(_collapse_blank_lines("one\n   \n"), "one\n")
+
+    def test_fence_with_trailing_info_text_does_not_close_block(self) -> None:
+        text = "```\n\n``` not-a-close\n\n```"
+        self.assertEqual(_collapse_blank_lines(text), text)
+
 if __name__ == "__main__":
     unittest.main()
