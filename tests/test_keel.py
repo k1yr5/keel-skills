@@ -1938,5 +1938,43 @@ class FrontmatterScalarAndFlowEdgeTests(unittest.TestCase):
         self.assertEqual(self.parse("text: >-\n  hello\n  world\n")["text"], "hello world")
 
 
+class FrontmatterDocumentLayoutEdgeTests(unittest.TestCase):
+    """BOM, comments, blank lines and block-list error paths in the parser."""
+
+    def parse(self, frontmatter: str) -> dict:
+        data, _ = parse_frontmatter(f"---\n{frontmatter}---\n")
+        return data
+
+    def test_leading_bom_is_stripped_before_the_opening_delimiter(self) -> None:
+        data, body = parse_frontmatter("\ufeff---\nname: demo\n---\nBody\n")
+        self.assertEqual(data, {"name": "demo"})
+        self.assertEqual(body, "Body\n")
+
+    def test_blank_and_comment_lines_inside_frontmatter_are_ignored(self) -> None:
+        data = self.parse("\n# leading comment\nname: demo\n\n   # indented comment\ntags: [a]\n")
+        self.assertEqual(data, {"name": "demo", "tags": ["a"]})
+
+    def test_blank_and_comment_lines_between_block_list_items_are_skipped(self) -> None:
+        data = self.parse("tags:\n  - a\n\n  # note\n  - b\n")
+        self.assertEqual(data["tags"], ["a", "b"])
+
+    def test_single_quoted_items_in_inline_list_unescape_doubled_quotes(self) -> None:
+        data = self.parse("tags: ['it''s', 'plain', \"quoted\"]\n")
+        self.assertEqual(data["tags"], ["it's", "plain", "quoted"])
+
+    def test_tab_indented_comment_between_block_list_items_is_rejected(self) -> None:
+        with self.assertRaisesRegex(FrontmatterError, "tabs cannot be used for indentation"):
+            self.parse("tags:\n  - a\n\t# note\n  - b\n")
+
+    def test_block_list_item_with_no_value_is_rejected(self) -> None:
+        # A dash followed by only spaces is recognised as an empty list item...
+        with self.assertRaisesRegex(FrontmatterError, "empty list item"):
+            self.parse("tags:\n  - a\n  -   \n  - b\n")
+        # ...while a bare dash without the "- " marker is not a list item and
+        # surfaces as stray indentation instead of being silently dropped.
+        with self.assertRaisesRegex(FrontmatterError, "unexpected indentation"):
+            self.parse("tags:\n  - a\n  -\n  - b\n")
+
+
 if __name__ == "__main__":
     unittest.main()
