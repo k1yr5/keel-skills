@@ -278,7 +278,21 @@ def _parse_scalar(token: str, depth: int = 0) -> Any:
     if token.startswith("'"):
         if len(token) < 2 or not token.endswith("'"):
             raise FrontmatterError(f"unterminated single-quoted string: {token!r}")
-        return token[1:-1].replace("''", "'")
+        inner = token[1:-1]
+        out: list[str] = []
+        i = 0
+        while i < len(inner):
+            if inner[i] == "'":
+                if i + 1 < len(inner) and inner[i + 1] == "'":
+                    out.append("'")
+                    i += 2
+                    continue
+                raise FrontmatterError(
+                    f"invalid single-quoted string: {token!r}"
+                )
+            out.append(inner[i])
+            i += 1
+        return "".join(out)
     if token.startswith("["):
         if not token.endswith("]"):
             raise FrontmatterError(f"unterminated inline list: {token!r}")
