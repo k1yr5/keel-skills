@@ -51,6 +51,17 @@ _VS16_BASES = frozenset({
     0x1F6E0, 0x1F6E1, 0x1F6E2, 0x1F6E3, 0x1F6E4, 0x1F6E5, 0x1F6E9, 0x1F6F0, 0x1F6F3,
 })
 
+# Text-default emoji that accept a Fitzpatrick skin-tone modifier. The rest of
+# the modifier bases are already two columns wide on their own; these seven
+# start at one column and widen to two once a tone modifier is appended.
+_MODIFIER_TEXT_BASES = frozenset({
+    0x261D, 0x26F9, 0x270C, 0x270D, 0x1F574, 0x1F575, 0x1F590,
+})
+
+def _is_skin_tone(code: int) -> bool:
+    """True for the Fitzpatrick skin-tone modifiers U+1F3FB..U+1F3FF."""
+    return 0x1F3FB <= code <= 0x1F3FF
+
 def _vs16_base_can_widen(code: int) -> bool:
     """True for text-default emoji bases that U+FE0F promotes to two columns."""
     return code in _VS16_BASES
@@ -95,8 +106,16 @@ def display_width(text: str) -> int:
         if category in ("Mn", "Me", "Cf", "Cc"):
             continue
         wide = unicodedata.east_asian_width(char) in ("W", "F")
-        if wide and prev_wide and 0x1F3FB <= ord(char) <= 0x1F3FF:
+        if wide and prev_wide and _is_skin_tone(ord(char)):
             continue
+        if wide and _is_skin_tone(ord(char)):
+            # A modifier on a text-default base (for example U+261D index
+            # pointing up) promotes that one-column base to a two-column
+            # emoji; the modifier itself adds nothing on top.
+            if not after_zwj and prev_code in _MODIFIER_TEXT_BASES:
+                width += 1
+                prev_wide = True
+                continue
         # A wide emoji joined to a preceding wide emoji by ZWJ (e.g. the
         # people in a family or profession sequence) renders as part of that
         # same two-column glyph, so it adds no columns of its own. The same
