@@ -424,8 +424,8 @@ def install_skills(
             _PlannedWrite(installed=installed, destination=resolved_dest, content=content)
         )
 
+    _preflight_destinations(planned)
     if not dry_run:
-        _preflight_destinations(planned)
         state = _TransactionState()
         _stage(planned, state)
         _commit(planned, state)
