@@ -63,9 +63,13 @@ def display_width(text: str) -> int:
             continue
         # A wide emoji joined to a preceding wide emoji by ZWJ (e.g. the
         # people in a family or profession sequence) renders as part of that
-        # same two-column glyph, so it adds no columns of its own.
-        if wide and prev_wide and after_zwj:
+        # same two-column glyph, so it adds no columns of its own. The same
+        # applies to a text-default emoji base (for example U+2695 in
+        # U+1F468 ZWJ U+2695 U+FE0F) that is joined by ZWJ and promoted by a
+        # following U+FE0F: the selector must not turn it into two glyphs.
+        if prev_wide and after_zwj and (wide or _vs16_base_can_widen(ord(char))):
             after_zwj = False
+            prev_code = ord(char)
             continue
         after_zwj = False
         width += 2 if wide else 1
