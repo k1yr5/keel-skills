@@ -961,6 +961,21 @@ class CliAndStatsTests(unittest.TestCase):
             ),
         )
 
+    def test_table_handles_empty_body_right_aligned_cjk_and_non_string_cells(self) -> None:
+        self.assertEqual(display_width("a\tb\nc"), 3)
+        self.assertEqual(display_width("x\ufe0fy"), 2)
+        self.assertEqual(
+            format_table(["Name", "Count"], [], right=(1,)),
+            "Name  Count\n----  -----",
+        )
+        table = format_table(["Name", "Count"], [["\u68c0\u67e5", 7], ["b", None]], right=(1,))
+        lines = table.splitlines()
+        self.assertEqual(len(lines), 4)
+        self.assertEqual(display_width(lines[2]), display_width(lines[0]))
+        self.assertEqual(display_width(lines[3]), display_width(lines[0]))
+        self.assertTrue(lines[3].endswith("  None"))
+        self.assertTrue(all(line == line.rstrip() for line in lines))
+
     def test_format_table_rejects_mismatched_rows(self) -> None:
         with self.assertRaisesRegex(ValueError, "same number of columns"):
             format_table(["Name", "Count"], [["alpha"]])
