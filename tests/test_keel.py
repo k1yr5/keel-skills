@@ -1837,3 +1837,39 @@ class CliRobustnessRegressionTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class EmptyPackStatsTests(unittest.TestCase):
+    def test_compute_stats_reports_a_clear_error_for_an_empty_pack(self) -> None:
+        from keel.catalog import KeelError
+
+        with tempfile.TemporaryDirectory() as tmp:
+            pack = Path(tmp)
+            (pack / "skills").mkdir()
+            with self.assertRaises(KeelError) as ctx:
+                compute_stats(pack)
+            self.assertIn("no skills found", str(ctx.exception))
+
+    def test_zero_skill_pack_stats_report_zero_overhead(self) -> None:
+        from keel.stats import PackStats, TargetCost, format_stats_text
+        from keel.targets import get_target
+
+        targets = {
+            name: TargetCost(
+                target=name,
+                layout=get_target(name).layout,
+                rendered_tokens=0,
+                overhead_tokens=0,
+                avg_overhead_per_skill=0.0,
+            )
+            for name in TARGET_NAMES
+        }
+        stats = PackStats(count=0, canonical_tokens=0, body_tokens=0, skills=(), targets=targets)
+
+        payload = stats.to_dict()
+        self.assertEqual(payload["count"], 0)
+        self.assertEqual(payload["skills"], [])
+        for name in TARGET_NAMES:
+            self.assertEqual(payload["targets"][name]["avg_overhead_per_skill"], 0)
+        text = format_stats_text(stats)
+        self.assertIn("Keel stats: 0 skills", text)
+        self.assertIn("TOTAL", text)
