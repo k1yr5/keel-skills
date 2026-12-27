@@ -223,7 +223,7 @@ def _collapse_blank_lines(text: str) -> str:
             ):
                 fence = None
             continue
-        if line == "" and marker is None:
+        if line.strip() == "" and marker is None:
             pending_blank = True
             continue
         if pending_blank:
