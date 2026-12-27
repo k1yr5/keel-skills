@@ -323,8 +323,8 @@ Design decisions worth knowing:
 
 Keel Skills is part of a larger crew of building blocks. Two sibling projects:
 
-- [fleetdeck](https://github.com/k1yr5/fleetdeck)
-- [sentinel-rt](https://github.com/k1yr5/sentinel-rt)
+- **[fleetdeck](https://github.com/k1yr5/fleetdeck)** — runs one task through Claude Code, Codex, OpenCode, Gemini CLI, or a custom command in parallel git worktrees, snapshots each diff, tests and ranks the candidates, then merges the winner. Pair it with Keel skills when every agent in the fleet should work under the same rules.
+- **[sentinel-rt](https://github.com/k1yr5/sentinel-rt)** — stdlib Python pentest orchestrator that enforces scope before every network action, re-requests each finding for fresh proof, and writes Markdown and JSON reports sealed by a SHA-256 manifest.
 
 ---
 
