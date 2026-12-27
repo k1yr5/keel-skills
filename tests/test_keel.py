@@ -1552,6 +1552,28 @@ class FrontmatterRobustnessRegressionTests(unittest.TestCase):
             ["C#", "F#", "Title", "Foo # bar"],
         )
 
+    def test_scan_headings_accepts_up_to_three_leading_spaces(self) -> None:
+        body = (
+            "# Title\n\n"
+            "  ## The Rule ##\n\n"
+            "   ### Child\n\n"
+            "    ## Four spaces is indented code\n"
+        )
+        headings, _ = scan_headings(body, level=2)
+        self.assertEqual([heading.title for heading in headings], ["The Rule"])
+
+        pack = copy_pack(self.tmp)
+        skill_path = pack / "skills" / "lazy-senior-dev" / "SKILL.md"
+        text = skill_path.read_text(encoding="utf-8")
+        self.assertIn("\n## The Rule\n", text)
+        skill_path.write_text(
+            text.replace("\n## The Rule\n", "\n  ## The Rule\n", 1),
+            encoding="utf-8",
+            newline="\n",
+        )
+        report = lint_pack(pack, check_index=False)
+        self.assertTrue(report.ok, [issue.format() for issue in report.errors])
+
     def test_unicode_line_separator_not_split_in_body(self) -> None:
         data, body = parse_frontmatter("---\na: 1\n---\nline1\u2028line2\n")
         self.assertEqual(data["a"], 1)
