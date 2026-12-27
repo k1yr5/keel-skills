@@ -1786,6 +1786,27 @@ class CliRobustnessRegressionTests(unittest.TestCase):
         # None of the rejected attempts changed the pack.
         self.assertTrue(lint_pack(pack).ok)
 
+    def test_scaffold_rolls_back_when_index_write_fails(self) -> None:
+        pack = copy_pack(self.tmp)
+        index_before = (pack / INDEX_FILENAME).read_text(encoding="utf-8")
+        skill_dir = pack / "skills" / "extra-skill"
+        with mock.patch("keel.scaffold.write_index", side_effect=OSError("disk full")):
+            with self.assertRaisesRegex(OSError, "disk full"):
+                scaffold_skill(pack, "extra-skill")
+        # A failed catalog rebuild must not leave an orphaned skill directory
+        # or a half-updated index behind.
+        self.assertFalse(skill_dir.exists())
+        self.assertEqual((pack / INDEX_FILENAME).read_text(encoding="utf-8"), index_before)
+        self.assertTrue(lint_pack(pack).ok)
+        # Retrying after the transient failure succeeds and indexes the skill.
+        skill_path, count = scaffold_skill(pack, "extra-skill")
+        self.assertEqual(count, 21)
+        self.assertEqual(skill_path, skill_dir / "SKILL.md")
+        self.assertTrue(skill_path.is_file())
+        index, error = read_index(pack)
+        self.assertIsNone(error)
+        self.assertIn("extra-skill", [entry["name"] for entry in index["skills"]])
+
 
 if __name__ == "__main__":
     unittest.main()
