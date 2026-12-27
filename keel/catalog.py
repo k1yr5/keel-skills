@@ -157,9 +157,9 @@ def scan_headings(body: str, level: int = 2) -> tuple[list[Heading], list[str]]:
             continue
         if fence is not None:
             continue
-        match = re.match(r"^(#{1,6})[ \t]+(.*)\Z", line)
-        if match and len(match.group(1)) == level:
-            title = match.group(2).rstrip(" \t")
+        match = re.match(r"^( {0,3})(#{1,6})[ \t]+(.*)\Z", line)
+        if match and len(match.group(2)) == level:
+            title = match.group(3).rstrip(" \t")
             # CommonMark: optional closing hashes must be preceded by a space,
             # so "## C#" keeps its final hash while "## Title ##" becomes "Title".
             closing = re.search(r"[ \t]+#+\Z", title)
