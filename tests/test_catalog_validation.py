@@ -14,6 +14,7 @@ if str(REPO_ROOT) not in sys.path:
 from keel.catalog import (  # noqa: E402
     KeelError,
     extract_sections,
+    iter_skill_entries,
     load_catalog,
     load_skill_file,
 )
@@ -40,6 +41,17 @@ class CatalogValidationTests(unittest.TestCase):
             skill = load_skill_file(path, Path(tmp_b))
             self.assertEqual(skill.rel_path, path.as_posix())
             self.assertEqual(skill.directory, "sample")
+
+    def test_load_skill_file_without_root_uses_file_path(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = write_skill(Path(tmp), "sample", "name: sample\ndescription: x")
+            skill = load_skill_file(path)
+            self.assertEqual(skill.rel_path, path.as_posix())
+            self.assertEqual(skill.directory, "sample")
+
+    def test_iter_skill_entries_returns_empty_without_skills_dir(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(iter_skill_entries(Path(tmp)), [])
 
     def test_load_catalog_reports_missing_and_empty_skills_dirs(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
