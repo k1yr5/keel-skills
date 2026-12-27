@@ -123,13 +123,17 @@ def scaffold_skill(root: Path | str, name: str) -> tuple[Path, int]:
 
     skill_dir.mkdir(parents=True)
     skill_path = skill_dir / SKILL_FILENAME
-    skill_path.write_text(scaffold_text(candidate), encoding="utf-8", newline="\n")
     try:
+        skill_path.write_text(scaffold_text(candidate), encoding="utf-8", newline="\n")
         _, index = write_index(root_path)
     except Exception:
-        # Leave the pack exactly as it was if the catalog could not be indexed.
+        # Leave the pack exactly as it was if the starter file or catalog
+        # could not be written. The starter file may not exist yet.
         try:
-            skill_path.unlink()
+            skill_path.unlink(missing_ok=True)
+        except OSError:
+            pass
+        try:
             skill_dir.rmdir()
         except OSError:
             pass
