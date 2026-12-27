@@ -162,13 +162,10 @@ def _transform_body(body: str) -> str:
     fence: tuple[str, int] | None = None
     removed_title = False
     for line in lines:
-        stripped = line.lstrip()
-        marker: tuple[str, int] | None = None
-        if stripped.startswith("```") or stripped.startswith("~~~"):
-            char = stripped[0]
-            length = len(stripped) - len(stripped.lstrip(char))
-            marker = (char, length)
+        indent = len(line) - len(line.lstrip(" "))
+        marker = _code_fence(line) if indent <= 3 else None
         if marker is not None:
+            stripped = line.lstrip()
             if fence is None:
                 fence = marker
             elif marker[0] == fence[0] and marker[1] >= fence[1]:
@@ -192,7 +189,12 @@ def _transform_body(body: str) -> str:
 def _code_fence(line: str) -> tuple[str, int] | None:
     """Return (fence character, length) when ``line`` opens or closes a fence."""
 
-    stripped = line.lstrip()
+    # CommonMark allows up to three leading spaces on a fence; four or more
+    # spaces start an indented code block instead.
+    indent = len(line) - len(line.lstrip(" "))
+    if indent > 3:
+        return None
+    stripped = line[indent:]
     if stripped.startswith("```") or stripped.startswith("~~~"):
         char = stripped[0]
         length = len(stripped) - len(stripped.lstrip(char))
