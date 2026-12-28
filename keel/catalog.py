@@ -171,9 +171,14 @@ def scan_headings(body: str, level: int = 2) -> tuple[list[Heading], list[str]]:
             title = match.group(3).rstrip(" \t")
             # CommonMark: optional closing hashes must be preceded by a space,
             # so "## C#" keeps its final hash while "## Title ##" becomes "Title".
-            closing = re.search(r"[ \t]+#+\Z", title)
-            if closing:
-                title = title[: closing.start()].rstrip(" \t")
+            if re.fullmatch(r"#+", title):
+                # CommonMark: "## ###" is an empty heading because the whole
+                # content is a closing sequence, so it is not a section.
+                title = ""
+            else:
+                closing = re.search(r"[ \t]+#+\Z", title)
+                if closing:
+                    title = title[: closing.start()].rstrip(" \t")
             if title:
                 headings.append(Heading(title=title, line_no=idx + 1))
     return headings, lines
