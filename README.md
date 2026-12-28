@@ -3,7 +3,7 @@
 ![Keel Skills banner: Skills that stop your agent from writing slop.](assets/banner.svg)
 
 [![skills: 20](https://img.shields.io/badge/skills-20-2f6f4e)](skills/)
-[![tests: 318 passing](https://img.shields.io/badge/tests-318%20passing-2f6f4e)](tests/)
+[![tests: 335 passing](https://img.shields.io/badge/tests-335%20passing-2f6f4e)](tests/)
 [![dependencies: 0](https://img.shields.io/badge/dependencies-0-2f6f4e)](pyproject.toml)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776ab)](pyproject.toml)
 [![license: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
@@ -31,20 +31,11 @@ Installed 20 skill(s) for target claude -> ../your-app/.claude/skills (20832 est
 
 ---
 
-## Why now: skills ate 2026
+## Why this exists
 
-In 2026, skills packs became the breakout category in developer tooling. Developers stopped asking only "which model?" and started asking "what operating rules does it run under?" The star velocity tells the story:
+In 2026, developers stopped asking only "which model?" and started asking "what operating rules does it run under?" Skill packs such as [`mattpocock/skills`](https://github.com/mattpocock/skills), [`obra/superpowers`](https://github.com/obra/superpowers), [`affaan-m/ECC`](https://github.com/affaan-m/ECC), and [`DietrichGebert/ponytail`](https://github.com/DietrichGebert/ponytail) showed that people will install behavior and workflow, not just models. [docs/COMPARISON.md](docs/COMPARISON.md) looks at each of them, including when one of them is the better choice for you.
 
-| Project | What it proved | Dec 2026 star velocity |
-| --- | --- | ---: |
-| `mattpocock/skills` | A single expert's engineering workflow, packaged as reusable skills | **+356k / yr** |
-| `superpowers` | A composable library of skills and agent workflows | **+331k / yr** |
-| `ECC` | A broad, opinionated agent toolkit for everyday engineering | **+328k / yr** |
-| `ponytail` | Small, sharp behavioral rules beat giant prompt dumps | **+218k / yr** |
-
-*Star-velocity figures are the approximate yearly pace reported in public Dec 2026 snapshots, cited as directional signal rather than an audited metric.*
-
-The wave proved developers will install behavior, not just models. Keel's bet is the next step: behavior that is **curated, versioned, linted, and measurable**. Every skill in this pack is short enough to load on demand, specific enough to change what an agent does on the next edit, and checked by the same CLI that installs it.
+Keel's bet is narrower: behavior that is **curated, versioned, linted, and measurable**. Every skill in this pack is short enough to load on demand, specific enough to change what an agent does on the next edit, and checked by the same CLI that installs it.
 
 ---
 
@@ -283,7 +274,7 @@ keel-skills/
 ├── scripts/
 │   └── bench_prompts.py       # token cost vs configurable context budget
 ├── tests/
-│   └── test_keel.py           # core stdlib unittest suite (104 tests; 318 across tests/)
+│   └── test_keel.py           # core stdlib unittest suite (104 tests; 335 across tests/)
 ├── assets/                    # banner.svg and logo.svg
 ├── examples/                  # checked-in exports for Codex, Claude, Gemini, OpenCode, Cursor
 ├── community-skills/          # 10 opt-in domain skills; copied manually, never installed by default
@@ -328,6 +319,18 @@ Keel Skills is part of a larger crew of building blocks. Two sibling projects:
 
 ---
 
+## Limitations
+
+Read these before installing; they are the honest edges of what Keel does today.
+
+- **Skills are prompts, not enforcement.** They steer what the model does; they do not sandbox it, block commands, or guarantee behavior. A model can still ignore a skill. See [SECURITY.md](SECURITY.md) for the threat model.
+- **No behavioral benchmark yet.** `scripts/bench_prompts.py` and `keel stats` measure token cost, not whether output improves. Published before/after evidence is still on the roadmap, so treat the guardrail claims as informed engineering judgment, not a measured effect size.
+- **Token counts are estimates.** `ceil(characters / 4)` is reproducible and dependency-free, but it is not a real tokenizer. Code-heavy skills, CJK text, and provider-specific tokenizers will differ.
+- **Project-local installs only.** There is no user-level `--scope user` install or version lockfile yet; re-run `keel install` after pulling a newer pack.
+- **No hooks or orchestration.** Keel does not run daemons, register lifecycle hooks, or launch subagents. Use [fleetdeck](https://github.com/k1yr5/fleetdeck) or another orchestrator if you want that.
+- **Core pack is 20 skills; the community shelf is separate.** The 10 skills in `community-skills/` are opt-in examples that are not linted, installed, exported, or indexed by default. Read one before copying it.
+- **CI covers Linux and Windows only.** Tests run on Python 3.10, 3.12, and 3.13 with the standard library alone; macOS should work for the same reason but is not in the CI matrix. Real-world agent behavior also varies by harness and model version.
+
 ## Roadmap
 
 - [x] 20 curated, linted, tested skills with consistent structure
@@ -355,8 +358,8 @@ If you are adding a skill: `python -m keel new my-skill`, edit it until every li
 
 ---
 
-## Star Keel Skills
+## Feedback and contributions
 
-If this pack saves you one "Done! Tests should pass." moment, **[star the repo](https://github.com/k1yr5/keel-skills/stargazers)**. Stars help more developers find guardrails that keep agents honest, small, and verified. If you have a skill that stops a failure mode you keep seeing, send it in.
+If a rule in this pack changed how your agent behaved, or a failure mode is missing, open an issue or send a PR. Sharpen an existing skill, add one that fills a real gap, or break the linter.
 
 **License:** [MIT](LICENSE). Use it, fork it, ship it, teach with it.
