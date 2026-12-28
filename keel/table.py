@@ -66,6 +66,10 @@ def _vs16_base_can_widen(code: int) -> bool:
     """True for text-default emoji bases that U+FE0F promotes to two columns."""
     return code in _VS16_BASES
 
+def _is_keycap_base(code: int | None) -> bool:
+    """True for the ASCII bases allowed in a Unicode keycap sequence."""
+    return code in (0x23, 0x2A) or (code is not None and 0x30 <= code <= 0x39)
+
 def display_width(text: str) -> int:
     """Return the number of terminal columns ``text`` occupies.
 
@@ -98,9 +102,11 @@ def display_width(text: str) -> int:
                 prev_wide = True
             continue
         if char == "\u20e3":
-            # U+20E3 turns the preceding ASCII base into a two-column keycap
-            # glyph (for example 1️⃣). The base already contributed one column.
-            if width > 0 and not prev_wide:
+            # U+20E3 turns one of the keycap bases (#, *, or a digit) into a
+            # two-column keycap glyph (for example 1️⃣). The base already
+            # contributed one column. On any other base it is only a combining
+            # enclosing mark and must not add width.
+            if width > 0 and not prev_wide and _is_keycap_base(prev_code):
                 width += 1
             continue
         if category in ("Mn", "Me", "Cf", "Cc"):
