@@ -35,6 +35,13 @@ class TransformBodyHeadingEdgeTests(unittest.TestCase):
         body = "# Title\n\n###### Deepest\n"
         self.assertEqual(_transform_body(body), "###### Deepest")
 
+    def test_empty_atx_headings_are_dropped_or_demoted(self) -> None:
+        body = "#\n\nIntro.\n\n##\n\n###   \n\n######\n"
+        self.assertEqual(
+            _transform_body(body),
+            "Intro.\n\n###\n\n####   \n\n######",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
