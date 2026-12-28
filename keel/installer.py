@@ -92,11 +92,14 @@ def _validate_skill_identity(skill: Skill) -> None:
 def _select_skills(catalog: Sequence[Skill], names: Sequence[str]) -> list[Skill]:
     # CLI arguments are validated as given: no trimming, separators, "..", or
     # absolute paths are allowed to reach path construction.
-    requested = [str(name) for name in names if str(name) != ""]
+    raw = [str(name) for name in names]
+    requested = [name for name in raw if name != ""]
     if not requested:
         raise KeelError("no skill name given; pass a skill name or 'all'")
     if "all" in requested:
-        if len(requested) > 1:
+        # Count empty-string arguments too: "all" alongside anything else is
+        # ambiguous even when the extra argument was blank.
+        if len(raw) > 1:
             raise KeelError("use either 'all' or explicit skill names, not both")
         selected = sorted(catalog, key=lambda skill: skill.name)
         for skill in selected:
