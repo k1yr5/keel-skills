@@ -43,7 +43,7 @@ I did not want a prompt dump that rots, so the repo ships a zero-dependency Pyth
 - `keel export --target codex --output AGENTS.md` bundles all 20 skills into a single instruction file for agents without skill discovery.
 - `keel stats` and `scripts/bench_prompts.py --budget 24k` measure cost. With `ceil(chars/4)`, skill metadata is 1,029 tokens, one median skill is 1,057, and the full always-on bundle is about 20.7k. The default recommendation is per-skill installs so an agent loads only what matches.
 
-There are 315 stdlib unittest tests covering parser edge cases, lint failures, every install target, exports, and scaffolding; CI runs on Linux and Windows. Python 3.10+, no pip dependencies, MIT.
+There are 316 stdlib unittest tests covering parser edge cases, lint failures, every install target, exports, and scaffolding; CI runs on Linux and Windows. Python 3.10+, no pip dependencies, MIT.
 
 Honest limits: the token count is a heuristic, not a tokenizer; the pack has 20 skills, not 200; and the full bundle is intentionally shown as over budget at 8k. The linter checks structure and discipline, not whether your agent actually behaves better — an eval harness is next on the roadmap.
 
@@ -105,7 +105,7 @@ Skills packs rot. So `keel lint` is strict:
 - duplicate names & stale `skills.json` fail
 - token cap: warn >1,200, fail >1,600
 
-315 stdlib tests. CI on Linux + Windows.
+316 stdlib tests. CI on Linux + Windows.
 
 **6/**
 What does it cost? Measured against a 24k prompt budget:
@@ -164,7 +164,7 @@ That writes `.claude/skills/<name>/SKILL.md` for all 20 and prints every file pl
 - `keel lint` enforces the format: frontmatter, exact five sections, 3+ numbered steps numbered without gaps, 4+ unchecked checklist boxes, descriptions 40–240 chars, duplicate-name checks, token caps, and a `skills.json` index that fails lint when stale.
 - `keel stats` shows per-skill tokens and per-target overhead. With the `chars / 4` estimate, the 20 skill descriptions cost about 1,029 tokens up front and a median loaded skill is about 1,057 tokens. The whole bundle would be about 20.7k, so I recommend installing skills rather than pasting everything into `CLAUDE.md`.
 - `keel export --target claude` builds a single `CLAUDE.md` bundle if you want one file.
-- 315 stdlib tests and CI on Linux and Windows.
+- 316 stdlib tests and CI on Linux and Windows.
 
 **Honest caveats:** the token number is an approximation, not Anthropic's tokenizer. The linter proves structure, not that Claude obeys each skill; a before/after eval harness is roadmap item number one. I have not run a controlled benchmark of behavior yet, so I am not claiming a percentage improvement.
 
