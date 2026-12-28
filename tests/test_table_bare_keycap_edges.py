@@ -21,12 +21,12 @@ class TableBareKeycapEdgeTests(unittest.TestCase):
 
     def test_table_columns_stay_aligned_with_bare_keycap_mark(self) -> None:
         table = format_table(
-            ["Name", "Count"], [["a\u20e3", "1"], ["plain", "22"]], right=(1,)
+            ["Name", "Count"], [["1\u20e3", "1"], ["plain", "22"]], right=(1,)
         )
         lines = table.splitlines()
         self.assertEqual(lines[0], "Name   Count")
         self.assertEqual(lines[1], "-----  -----")
-        self.assertEqual(lines[2], "a\u20e3" + " " * 9 + "1")
+        self.assertEqual(lines[2], "1\u20e3" + " " * 9 + "1")
         self.assertEqual(lines[3], "plain     22")
         self.assertEqual(len({display_width(line) for line in lines}), 1)
 
