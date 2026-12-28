@@ -16,7 +16,10 @@ class ExportEmptyAndIterableTests(unittest.TestCase):
         for target in TARGET_NAMES:
             with self.subTest(target=target):
                 text = render_export([], target)
-                self.assertTrue(text.startswith("<!-- keel-skills:begin"))
+                if target == "cursor":
+                    self.assertTrue(text.startswith("---\n"))
+                else:
+                    self.assertTrue(text.startswith("<!-- keel-skills:begin"))
                 self.assertIn(f"target={target}", text)
                 self.assertIn("skills=0 -->", text)
                 self.assertTrue(text.rstrip("\n").endswith("<!-- keel-skills:end -->"))
